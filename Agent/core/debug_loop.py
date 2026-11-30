@@ -37,7 +37,7 @@ from core.debug_tools import DebugWorkspace, dispatch_debug, tool_specs
 from llm.base import BudgetExceeded, DailyQuotaExceeded, LLMError, LLMRequest
 
 FORMAT_ERROR_KEEP = 4000          # F4c: 형식 오류 응답 원문 저장 길이 (500자에서는 원인을 볼 수 없던 사례가 있었다)
-TIMING_EVIDENCE_TOOLS = frozenset({"read_vcd_signal", "sample_signals", "rerun_sim"})
+WAVEFORM_TOOLS = frozenset({"read_vcd_signal", "sample_signals"})
 _TIMING_CLAIM = re.compile(
     r"\b(?:\d+|one|two|single)\s+(?:spi_clk\s+|clock\s+|ck\s+|cycle\s+)?cycles?\b"
     r"|\btoo (?:early|late|short|long)\b|\b(?:only|just) (?:for )?(?:one|1|a single)\b"
@@ -87,8 +87,9 @@ class DebugRun:
     proposals: list[dict[str, Any]] = field(default_factory=list)
     initial_message: str = ""        # Agent이 처음 받은 증거 메시지 (사후 분석에서 Agent가 무엇을 알았는지 확인)
     prompt_sha: str = ""             # 시스템 프롬프트(규약 + 도구 명세)의 해시. 어떤 프롬프트로 얻은 결과인지 구분
-    stripped_fix_ids: list[Any] = field(default_factory=list)
-    timing_gate_rejections: int = 0   # F3b: 근거 없는 타이밍 주장으로 거부한 횟수 (0 또는 1)   # F5: rerun_sim PASS가 아니라 보고서에서 뺀 수정안 id
+    stripped_fix_ids: list[Any] = field(default_factory=list)   # F5: rerun_sim PASS가 아니라 보고서에서 뺀 수정안 id
+    timing_gate_rejections: int = 0   # F3b: 근거 없는 타이밍 주장으로 거부한 횟수 (0 또는 1)
+    failed_rerun_rejections: int = 0  # F3c: 재시뮬레이션이 모두 FAIL인데 같은 원인으로 보고해 거부한 횟수 (0 또는 1)
 
     @property
     def n_steps(self) -> int:
@@ -111,6 +112,7 @@ class DebugRun:
             "proposals": self.proposals,
             "prompt_sha": self.prompt_sha, "initial_message": self.initial_message,
             "stripped_fix_ids": self.stripped_fix_ids, "timing_gate_rejections": self.timing_gate_rejections,
+            "failed_rerun_rejections": self.failed_rerun_rejections,
         }
 
 
@@ -166,7 +168,7 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
                    prompt_sha=hashlib.sha256(system.encode("utf-8")).hexdigest()[:12])
     tool_steps: set[int] = set()
     tools_used: set[str] = set()
-    timing_gate_used = False                  # F3b: 타이밍 주장 거부는 케이스당 1회
+    gate_used = False                         # F3b/F3c: 근거 게이트 거부는 둘을 합쳐 케이스당 1회
     seen_calls: dict[str, int] = {}
     consecutive_fmt = 0
     rtl_names = sorted(ws.rtl)
@@ -259,14 +261,24 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
         problems = validate_report(act.report, rtl_names, valid_steps=tool_steps)
         if not problems:
             problems = semantic_problems(act.report, ws, tool_steps)
-        claim = timing_claim(act.report) if not problems else None
-        if (claim and not timing_gate_used and not (tools_used & TIMING_EVIDENCE_TOOLS)
-                and (ws.vcd is not None or ws.sim is not None)):
-            timing_gate_used = True
-            run.timing_gate_rejections += 1
-            problems = [f'타이밍 주장("{claim}")을 파형이나 재시뮬레이션으로 확인하지 않았다. 그 신호에 값을 넣는 모든 '
-                        "상태를 search_rtl로 찾고, read_vcd_signal/sample_signals 또는 rerun_sim으로 실제 타이밍을 "
-                        "확인한 뒤 보고하라 (확인 결과 주장이 맞으면 같은 결론을 다시 보내도 된다)."]
+        if not problems and not gate_used and act.report.get("verdict") == "rtl_bug":
+            sims = list(ws.sim_results.values())
+            passed = any(r.get("status") == "PASS" for r in sims)
+            claim = timing_claim(act.report)
+            if claim and not passed and not (tools_used & WAVEFORM_TOOLS) and (ws.vcd is not None or ws.sim is not None):
+                gate_used = True
+                run.timing_gate_rejections += 1
+                problems = [f'타이밍 주장("{claim}")을 확인하지 않았다 (파형을 보지 않았고 PASS한 재시뮬레이션도 없다). '
+                            "그 신호에 값을 넣는 모든 상태를 search_rtl로 찾고, read_vcd_signal/sample_signals로 실제 "
+                            "타이밍을 확인하거나 rerun_sim이 PASS하는 수정을 찾은 뒤 보고하라 (확인 결과 주장이 맞으면 "
+                            "같은 결론을 다시 보내도 된다)."]
+            elif sims and not passed:
+                # F3c: 이 원인에 맞춘 수정이 모두 FAIL했다 = 원인이 틀렸거나 불완전하다는 증거 (spi3 B09/B10/B29)
+                gate_used = True
+                run.failed_rerun_rejections += 1
+                problems = [f"rerun_sim {len(sims)}번이 모두 FAIL이었다. 보고한 원인에 맞춘 수정이 실패했다는 것은 원인이 "
+                            "틀렸거나 불완전하다는 증거다. rerun_sim의 first_failures를 원래 실패와 비교해 다시 검토하고, "
+                            "다른 원인을 찾거나 근거를 다시 확인한 뒤 보고하라 (그래도 같은 결론이면 다시 보내도 된다)."]
         if problems:
             run.rejected_reports += 1
             note = "; ".join(problems)

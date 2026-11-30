@@ -431,3 +431,41 @@ def test_확인_수단이_없는_모드에서는_타이밍_게이트를_걸지_�
     """VCD도 rerun_sim도 없으면 확인할 방법이 없으니 거부하지 않는다 (이전 측정 조건 유지)."""
     r, _ = run(ws, [tool("read_rtl", file="rtl/a.v"), final(root_cause=TIMING)])
     assert r.status == "final" and r.rejected_reports == 0
+
+
+# ---------------------------------------------------------------------------------------------
+# F3c: 재시뮬레이션이 모두 FAIL이면 1회 거부 / F3b 구멍: FAIL한 rerun은 확인으로 치지 않는다
+# ---------------------------------------------------------------------------------------------
+def _fail_sim_ws():
+    w = DebugWorkspace({"rtl/a.v": RTL}, {"tb/t.v": "x\n"}, LOG)
+    w.sim = lambda rtl: {"status": "FAIL", "tb_verdict": "FAIL", "n_check_fails": 2, "checks_total": 1,
+                         "mismatches": 2, "first_failures": []}
+    return w
+
+
+FIX_AND_RERUN = [tool("propose_fix", file="rtl/a.v", find="line3", replace="line3x"), tool("rerun_sim", proposal_id=1)]
+
+
+def test_재시뮬이_모두_FAIL이면_한_번_거부하고_같은_결론은_받는다():
+    """spi3의 유령 주장 패턴: 수정이 FAIL했는데 같은 원인으로 보고하면 1회 거부, 다시 보내면 받는다 (수정안은 F5가 뺌)."""
+    r, fake = run(_fail_sim_ws(), FIX_AND_RERUN + [final(fix_proposal_ids=[1]), final(fix_proposal_ids=[1])])
+    assert r.status == "final" and r.failed_rerun_rejections == 1 and r.timing_gate_rejections == 0
+    assert "모두 FAIL" in fake.calls[3].prompt and r.report["fix_proposal_ids"] == [] and r.stripped_fix_ids == [1]
+
+
+def test_FAIL한_재시뮬은_타이밍_주장의_확인으로_치지_않고_거부는_합쳐서_한_번이다():
+    """FAIL한 rerun만 있는 타이밍 주장은 타이밍 게이트가 걸리고, F3c 게이트는 같은 케이스에서 다시 걸리지 않는다."""
+    r, _ = run(_fail_sim_ws(), FIX_AND_RERUN + [final(root_cause=TIMING), final(root_cause=TIMING)])
+    assert r.status == "final" and r.timing_gate_rejections == 1 and r.failed_rerun_rejections == 0 and r.rejected_reports == 1
+
+
+def test_재시뮬을_안_돌렸거나_PASS가_있으면_F3c는_걸리지_않는다():
+    r, _ = run(_sim_ws(), FIX_AND_RERUN + [final(fix_proposal_ids=[1])])           # PASS
+    assert r.failed_rerun_rejections == 0 and r.rejected_reports == 0
+    r, _ = run(_fail_sim_ws(), [tool("read_rtl", file="rtl/a.v"), final()])       # 재시뮬 없음
+    assert r.failed_rerun_rejections == 0 and r.rejected_reports == 0
+
+
+def test_unknown_보고서에는_근거_게이트를_걸지_않는다():
+    r, _ = run(_fail_sim_ws(), FIX_AND_RERUN + [final(verdict="unknown", location=None, evidence=[])])
+    assert r.status == "final" and r.rejected_reports == 0

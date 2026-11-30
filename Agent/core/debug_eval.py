@@ -189,6 +189,7 @@ def summarize_cases(cases: list[Case]) -> dict[str, Any]:
         "fix_golden_rate": fix_cat["fixed_golden"] / len(fixed) if fixed else None,
         "stripped_fix_cases": [c.bug_id for c in ev if c.run.get("stripped_fix_ids")],
         "timing_gate_cases": [c.bug_id for c in ev if c.run.get("timing_gate_rejections")],
+        "failed_rerun_gate_cases": [c.bug_id for c in ev if c.run.get("failed_rerun_rejections")],
         "located_but_not_fixed": [c.bug_id for c in fixed if c.score["category"] in ("exact", "near")
                                   and c.fix["category"] not in ("fixed_golden", "fixed_pass")],
         "n_cases": len(cases), "n_evaluated": n,

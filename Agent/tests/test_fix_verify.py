@@ -394,9 +394,11 @@ def test_rerun_sim_도구가_없으면_수정안을_건드리지_않는다():
 
 
 def test_재시뮬_FAIL한_수정안을_보고하면_빠지고_기록된다(env):
-    """spi1의 규칙 7 위반(FAIL한 제안을 보고)을 재현: 최종 보고서와 사후 검증 모두 수정안 없음, 뺀 id는 결과에 남는다."""
+    """spi1의 규칙 7 위반(FAIL한 제안을 보고)을 재현: 최종 보고서와 사후 검증 모두 수정안 없음, 뺀 id는 결과에 남는다.
+    F3c가 첫 보고서를 1회 거부하므로 같은 보고서를 한 번 더 보낸다."""
     flow = [tool("propose_fix", file="rtl/a.v", find="assign y = ~x;", replace="assign y = ~~x;"),
             tool("rerun_sim", proposal_id=1),
+            final("rtl/a.v", 2, ids=[1]),
             final("rtl/a.v", 2, ids=[1]),
             tool("read_rtl", file="rtl/b.v"),
             final("rtl/b.v", 2)]
@@ -404,4 +406,5 @@ def test_재시뮬_FAIL한_수정안을_보고하면_빠지고_기록된다(env)
     c1 = rep.cases[0]
     assert c1.run["report"]["fix_proposal_ids"] == [] and c1.run["stripped_fix_ids"] == [1]
     assert c1.fix["category"] == "no_fix"
-    assert summarize_cases(rep.cases)["stripped_fix_cases"] == ["B01"]
+    s = summarize_cases(rep.cases)
+    assert s["stripped_fix_cases"] == ["B01"] and s["failed_rerun_gate_cases"] == ["B01"]
