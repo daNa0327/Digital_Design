@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -232,6 +233,50 @@ def run_agent(inp: AgentInput, runner: Runner, client, work_dir: str | Path, max
 
 
 # ---------------------------------------------------------------------------------------------
+# 근거 대조 (8-37)
+# ---------------------------------------------------------------------------------------------
+_STATUS_WORDS = [(re.compile(r"\bcompile[_ ]error\b|\bfailed to compile\b", re.I), "COMPILE_ERROR"),
+                 (re.compile(r"\belab[_ ]error\b", re.I), "ELAB_ERROR"),
+                 (re.compile(r"\bpass(?:ed|es)?\b", re.I), "PASS"),
+                 (re.compile(r"\bfail(?:ed|s|ure)?\b", re.I), "FAIL")]
+_NEGATION = re.compile(r"\bnot\b|n't\b|\bnever\b|\bno longer\b|\binstead of\b", re.I)
+_MISMATCH = re.compile(r"\b(\d+)\s+mismatch", re.I)
+
+
+def evidence_conflicts(run: dict) -> dict[int, str]:
+    """8-37: 근거 문장이 인용한 rerun_sim 단계의 실제 결과(상태, 불일치 수)와 다르면 {단계: 실제 결과}.
+
+    판별이 확실한 것만 본다: 상태 단어가 한 종류만 있고 부정어가 없을 때의 상태, "N mismatches"의 N.
+    자유 서술(신호 값 해석 등)은 대조하지 않는다. 애매하면 표시하지 않는다 (잘못된 경고보다 놓치는 쪽).
+    """
+    sims: dict[int, dict] = {}
+    for t in run.get("turns", []):
+        try:
+            act, obs = json.loads(t["assistant"]), json.loads(t["observation"])
+        except (ValueError, TypeError, KeyError):
+            continue
+        if act.get("tool") == "rerun_sim" and "status" in obs:
+            sims[t["step"]] = obs
+    out: dict[int, str] = {}
+    for e in ((run.get("report") or {}).get("evidence") or []):
+        obs = sims.get(e.get("step")) if isinstance(e, dict) else None
+        if obs is None:
+            continue
+        text = str(e.get("observation") or "")
+        claimed = {st for rx, st in _STATUS_WORDS if rx.search(text)}
+        if "COMPILE_ERROR" in claimed or "ELAB_ERROR" in claimed:
+            claimed -= {"FAIL"}                 # "compile error"와 "failed to compile"은 FAIL 주장이 아니다
+        wrong = len(claimed) == 1 and not _NEGATION.search(text) and claimed != {obs["status"]}
+        m = _MISMATCH.search(text)
+        if m and obs.get("mismatches") is not None and int(m.group(1)) != obs["mismatches"]:
+            wrong = True
+        if wrong:
+            mm = f", 불일치 {obs['mismatches']}" if obs.get("mismatches") is not None else ""
+            out[e["step"]] = f"{obs['status']}{mm}"
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
 # 리포트
 # ---------------------------------------------------------------------------------------------
 _TIER_TITLE = {
@@ -276,10 +321,14 @@ def render_report(r: AgentResult) -> str:
                 f"- 위치: `{loc.get('file')}:{loc.get('line')}`" if loc else "- 위치: 없음",
                 f"- 요약: {rep.get('summary_ko') or rep.get('summary')}",
                 f"- 원인: {rep.get('root_cause_ko') or rep.get('root_cause')}", ""]
-        if rep.get("evidence"):
-            out += ["근거 (Agent가 쓴 설명이다. 도구 결과와 대조하지 않았으니 실제 확인은 위 시뮬레이션 결과와 검증된 수정으로 한다):"] + \
-                   [f"- step {e.get('step')}: {e.get('observation')}" for e in rep["evidence"]] + [""]
         fr = r.runs[r.final_run]
+        if rep.get("evidence"):
+            bad = evidence_conflicts(fr)        # 8-37
+            out += ["근거 (Agent가 쓴 설명이다. 재시뮬레이션의 PASS/FAIL과 불일치 수만 실제 결과와 자동 대조했고, "
+                    "나머지 서술은 대조하지 않았다):"] + \
+                   [f"- step {e.get('step')}: {e.get('observation')}" +
+                    (f" — ⚠️ **실제 도구 결과와 다름 (실제: {bad[e.get('step')]})**" if e.get("step") in bad else "")
+                    for e in rep["evidence"]] + [""]
         ids = set(rep.get("fix_proposal_ids") or [])
         fixes = [p for p in fr.get("proposals", []) if p.get("id") in ids]
         if fixes:

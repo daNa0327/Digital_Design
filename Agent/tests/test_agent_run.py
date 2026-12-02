@@ -208,3 +208,47 @@ def test_run_agent는_한글_요약과_원인을_받고_평가_프롬프트는_�
     assert "- 요약: y가 반전된다" in md and "- 원인: assign y = ~x; 때문에 반전된다" in md
     specs = [{"name": "read_rtl", "description": "d", "input_schema": {"properties": {}}}]
     assert "summary_ko" not in build_system_prompt(specs) and "summary_ko" in build_system_prompt(specs, korean=True)
+
+
+# ---------------------------------------------------------------------------------------------
+# 8-37: 근거와 실제 재시뮬레이션 결과 대조
+# ---------------------------------------------------------------------------------------------
+def _run_with(evidence, status="FAIL", mismatches=81):
+    sim = {"proposal_ids": [1], "status": status, "mismatches": mismatches}
+    return {"report": {"evidence": [{"step": s, "observation": o} for s, o in evidence]},
+            "turns": [{"step": 1, "assistant": json.dumps({"tool": "read_rtl"}), "observation": "{}"},
+                      {"step": 2, "assistant": json.dumps({"tool": "rerun_sim"}), "observation": json.dumps(sim)},
+                      {"step": 3, "assistant": "잘린 형식 오류 원문 {", "observation": "{}"}]}
+
+
+@pytest.mark.parametrize("text,status,mm,want", [
+    ("Rerunning simulation after the fix resulted in a PASS.", "FAIL", 81, {2: "FAIL, 불일치 81"}),   # B09
+    ("rerun_sim passed with 0 mismatches out of 162 checks.", "PASS", 0, {}),
+    ("rerun_sim still FAILs, so the root cause is incomplete.", "FAIL", 3, {}),
+    ("rerun_sim passed with 0 mismatches.", "PASS", 4, {2: "PASS, 불일치 4"}),                 # 불일치 수가 다름
+    ("The patch did not pass the testbench.", "FAIL", 3, {}),                                  # 부정어: 판단하지 않음
+    ("Proposal 2 alone failed to compile (rd_gray_next undeclared).", "COMPILE_ERROR", None, {}),
+    ("It passed some checks but failed others.", "PASS", 0, {}),                               # 두 상태: 애매
+])
+def test_근거의_재시뮬_결과가_실제와_다르면_표시한다(text, status, mm, want):
+    from core.agent_run import evidence_conflicts
+    assert evidence_conflicts(_run_with([(2, text)], status, mm)) == want
+
+
+def test_재시뮬_단계가_아닌_근거는_대조하지_않는다():
+    from core.agent_run import evidence_conflicts
+    assert evidence_conflicts(_run_with([(1, "FIFO read PASSES through"), (3, "PASS")])) == {}
+    assert evidence_conflicts({"report": None, "turns": []}) == {}
+
+
+def test_리포트에_근거_불일치_경고가_실린다(dut):
+    """B09 재현: 재시뮬 FAIL인데 근거가 PASS라고 쓰면 그 근거 옆에 실제 결과가 붙는다."""
+    rep = {"verdict": "rtl_bug", "location": {"file": "rtl/a.v", "line": 2}, "summary": "s", "root_cause": "c",
+           "evidence": [{"step": 2, "observation": "rerun_sim resulted in a PASS"}], "fix_proposal_ids": [],
+           "confidence": "high"}
+    flow = [tool("propose_fix", file="rtl/a.v", find="assign y = ~x;", replace="assign y = ~~x;"),
+            tool("rerun_sim", proposal_id=1),
+            json.dumps({"thought": "d", "action": "final", "report": rep})]
+    res, _ = go(dut, flow, rerun_hypothesis=False)
+    md = render_report(res)
+    assert "step 2: rerun_sim resulted in a PASS — ⚠️ **실제 도구 결과와 다름 (실제: FAIL, 불일치 1)**" in md

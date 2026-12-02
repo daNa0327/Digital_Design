@@ -46,7 +46,7 @@ docs/v1/  NOTES_ps0.md ~ NOTES_ps8.md (Phase별 기록), plan_v1_remaining.md(v1
 docs/v1.5/ case_async_fifo.md(첫 적용 사례), NOTES_838.md(v1.5-1 여러 곳 수정 검증)
 tb_guide.md  run_agent용 TB 작성 규약 (프로젝트 루트)
 reports/  run_agent 리포트. reports/test/ = v1 평가 리포트 (평가 스크립트 기본 출력은 아직 reports/)
-tests/    pytest (전체 655개가 기대값)
+tests/    pytest (전체 664개가 기대값)
 runs/     실행 결과(results.json, work/ 등)
 ```
 
@@ -104,7 +104,7 @@ runs/     실행 결과(results.json, work/ 등)
 - SPI 골든은 사용자 원본의 start 위상 버그를 고친 버전이다 (`Master_FSM`에서 `start_q <= start && (state == IDLE)`를 spi_clk negedge에 래치). `Slave.v`는 Claude가 TB 포트에 맞춰 썼고 사용자의 실제 Slave와 다를 수 있다.
 - **8-11 UART RTL 견고성 약점**(start 비트 재확인 없음, `rx` 2-FF 동기화기 없음, `tx_start`를 tick에서만 봄)은 **v1에서는 고치지 않고 한계로 기록한다** (2026-12-02 사용자 결정). 기능은 TB 조건에서 정상이다. 고치면 UART 골든·카탈로그·uart0/uart1 기준이 바뀐다. v1 이후 사용자가 직접 고치고 적용 사례로 쓴다.
 - 실사용 `run_agent`: 입력 검사 → xsim(종료 크래시면 1회 재실행) → FAIL이면 Agent → 등급 리포트(가설이면 1회 재실행해 위치 일치 표시). 실제 LLM 확인은 SPI B15(검증됨), B09(가설, 재실행 불일치) 각 1회뿐이다. `run_agent.bat` 더블클릭 경로와 SPI 외 DUT는 실제 LLM으로 확인하지 않았다.
-- 리포트의 Agent 근거는 LLM이 쓴 설명이고 도구 결과와 대조하지 않는다 (8-37: B09에서 실제 FAIL을 PASS라고 쓴 근거가 나왔다).
+- 리포트의 Agent 근거는 LLM이 쓴 설명이다 (8-37: B09에서 실제 FAIL을 PASS라고 쓴 근거가 나왔다). v1.5부터 `evidence_conflicts`가 `rerun_sim` 단계의 PASS/FAIL·불일치 수만 자동 대조해 다르면 ⚠️로 표시한다. 다른 서술은 대조하지 않는다.
 
 ### 규칙 (계속 유효)
 - 측정은 사용자 PowerShell 탭에서 보이게 돌린다 (`scripts/run_dbg.ps1 -Dut <dut> -Label <label>`, 이어 돌릴 때 `-Resume`).
@@ -115,7 +115,7 @@ runs/     실행 결과(results.json, work/ 등)
 1. ~~async FIFO 적용 사례 (0-5)~~ ✅ 2026-12-02: Agent가 `fifo_ctrl.v:84` 지목(가설), 사용자가 직접 수정해 PASS (`docs/v1.5/case_async_fifo.md`).
    → ~~v1.5 첫 항목 8-38~~ ✅ 2026-12-02: `rerun_sim(proposal_ids)` 조합 적용 + COMPILE_ERROR 메시지 전달 + F5·`check_fix` 조합 기준 + 규칙 7. async 수정 전 RTL 3/3 검증됨, sync_fifo 회귀 v15a exact 15/17·still_fail 0 (`docs/v1.5/NOTES_838.md`). **평가 프롬프트와 `check_fix` 정의가 바뀌어 v1 측정과 같은 조건이 아니다.**
 2. UART 견고성 약점 수정 (8-11, 사용자) → TB에 글리치·1클럭 펄스 체크 추가 → 적용 사례.
-3. v1.5: 반복 측정으로 변동 크기 측정(8-29), Agent 근거와 도구 결과 자동 대조(8-37), LLM TB 분포(6-6), 큰 VCD(3-2).
+3. v1.5: 반복 측정으로 변동 크기 측정(8-29), ~~Agent 근거와 도구 결과 자동 대조(8-37)~~ ✅, LLM TB 분포(6-6), 큰 VCD(3-2).
 4. v2: SystemVerilog + UVM. SVA가 실패 시각·신호를 직접 주면 파형 도구 미사용 문제를 구조적으로 해결할 수 있는지 확인.
 
 ---
@@ -129,6 +129,6 @@ runs/     실행 결과(results.json, work/ 등)
 ---
 
 ## 8. 테스트
-- `pytest -q` 전체 655개가 기대값 (2026-12-02, 8-38 `tests/test_multi_fix.py` 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
+- `pytest -q` 전체 664개가 기대값 (2026-12-02, 8-37 근거 대조 테스트 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
 - Icarus가 없는 환경에서는 일부 테스트가 건너뛰거나 실패할 수 있다. 실패하면 환경 문제인지 코드 문제인지 구분해서 보고한다.
 - `sim` 패키지(`sim/runner.py`)가 없으면 `core/compile_gate.py` import가 실패한다. 프로젝트 루트에서 실행한다.
