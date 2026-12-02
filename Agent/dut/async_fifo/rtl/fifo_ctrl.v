@@ -44,6 +44,15 @@ module fifo_ctrl (
         .gray_ptr_sync(wr_gray_sync)
     );
 
+    wire [3:0] rd_ptr_next ;
+    wire [3:0] rd_gray_next;
+    assign rd_ptr_next = rd_ptr + (rd_en && !empty);
+
+    bin2gray rd_gray2(
+        .bin_ptr(rd_ptr_next),
+        .gray_ptr(rd_gray_next)
+    );
+
     wire [3:0] wr_ptr_next;
     wire [3:0] wr_gray_next;
     assign wr_ptr_next = wr_ptr + (wr_en && !full);
@@ -81,7 +90,7 @@ module fifo_ctrl (
                 rd_ptr <= rd_ptr + 1;
             end
 
-            empty <= (wr_gray_sync == rd_gray);
+            empty <= (wr_gray_sync == rd_gray_next);
         end
     end
 endmodule
