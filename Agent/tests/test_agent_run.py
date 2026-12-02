@@ -169,9 +169,13 @@ def test_분류와_위치_비교():
 # ---------------------------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------------------------
-def test_CLI_입력검사와_리포트_생성(dut, tmp_path, capsys):
+def test_CLI_입력검사와_리포트_생성(dut, tmp_path, capsys, monkeypatch):
     from scripts import run_agent as cli
     assert cli.main([]) == 2 and "--dut" in capsys.readouterr().out
+    monkeypatch.setattr("builtins.input", lambda prompt="": "")          # bat 더블클릭: 빈 입력이면 종료
+    assert cli.main(["--ask"]) == 2 and "후보" in capsys.readouterr().out
+    monkeypatch.setattr("builtins.input", lambda prompt="": f'"{dut}"')  # 따옴표 붙은 경로도 받는다
+    assert cli.main(["--ask", "--check-only"]) == 0
     assert cli.main(["--dut", str(dut), "--check-only"]) == 0
     out = tmp_path / "out"
     rc = cli.main(["--dut", str(dut), "--out", str(out)], runner=Runner(),

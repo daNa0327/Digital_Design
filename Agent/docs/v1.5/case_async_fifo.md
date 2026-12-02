@@ -85,4 +85,4 @@ Agent는 맞는 수정을 냈지만 두 조각으로 나눠서 냈다 (`runs/age
 - 단독 제안이 COMPILE_ERROR를 내는 경로(에러 메시지 전달)와 F5의 조합 채우기는 실제 실행에서 한 번도 쓰이지 않았다. 둘 다 가짜 LLM 테스트와 실제 xsim 1회(`'rd_gray_next' is not declared [rtl/fifo_ctrl.v:84]`가 논리 이름으로 나오는 것)로만 확인했다.
 - 3회, 한 사례다. "여러 곳 수정 일반"에 대한 근거로는 약하다.
 
-리포트: `reports/agent_async_fifo_buggy_20261202_205120.md`, `_205202.md`, `_205313.md`.
+리포트: `reports/test/agent_async_fifo_buggy_20261202_205120.md`, `_205202.md`, `_205313.md`.

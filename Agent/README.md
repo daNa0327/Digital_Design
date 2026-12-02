@@ -51,7 +51,7 @@ Verilog RTL과 사람이 쓴 self-checking Testbench를 넣으면 **시뮬레이
 ## 🚀 사용 방법 (`run_agent`)
 
 1. `dut/<이름>/`에 `rtl/*.v`, `tb/<self-checking TB 1개>`, `spec.md`(권장)를 넣습니다. TB 작성 규약은 `tb_guide.md`.
-2. `run_agent.bat <이름>`을 실행합니다 (인자 없이 실행하면 `dut/` 목록을 보여 줍니다).
+2. `run_agent.bat <이름>`을 실행합니다. 더블클릭(인자 없음)하면 `dut/` 후보를 보여 주고 폴더 이름을 입력받습니다.
 3. 결과는 `reports/agent_<이름>_<시각>.md`(리포트)와 `runs/agent_<이름>_<시각>/result.json`에 생깁니다.
 
 ```powershell

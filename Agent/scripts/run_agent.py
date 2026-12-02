@@ -36,12 +36,22 @@ def main(argv: list | None = None, runner=None, client=None) -> int:
     ap.add_argument("--no-rerun", action="store_true", help="가설 등급일 때 Agent 재실행을 하지 않음")
     ap.add_argument("--check-only", action="store_true", help="입력 검사만 하고 끝냄")
     ap.add_argument("--out", help="결과 폴더 (기본: runs/agent_<dut>_<시각>)")
+    ap.add_argument("--ask", action="store_true", help="--dut가 없으면 후보를 보여 주고 폴더 이름을 입력받음 (run_agent.bat 더블클릭)")
     a = ap.parse_args(argv)
 
     if not a.dut:
         cands = sorted(p.name for p in (ROOT / "dut").iterdir() if (p / "rtl").is_dir()) if (ROOT / "dut").is_dir() else []
-        print("--dut로 검증할 폴더를 지정하세요. dut/ 아래 후보:", ", ".join(cands) or "(없음)")
-        return 2
+        if not a.ask:
+            print("--dut로 검증할 폴더를 지정하세요. dut/ 아래 후보:", ", ".join(cands) or "(없음)")
+            return 2
+        print("dut/ 아래 후보:", ", ".join(cands) or "(없음)")
+        try:
+            a.dut = input("검증할 폴더 이름을 입력하세요: ").strip().lstrip("﻿").strip('"')   # BOM: PowerShell 파이프 입력
+        except EOFError:
+            a.dut = ""
+        if not a.dut:
+            print("폴더 이름이 비어 있어 종료합니다.")
+            return 2
     dut_dir = resolve_dut(a.dut)
     inp, problems, warnings = collect_input(dut_dir, a.tb, a.generated_tb)
     for w in warnings:
