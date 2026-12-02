@@ -99,3 +99,14 @@ def analyze(run: RunResult) -> SimResult:
 
     res.status = "PASS" if res.tb_verdict == "PASS" else "NO_VERDICT"
     return res
+
+
+def crashed_after_pass(res: SimResult) -> bool:
+    """8-35: TB가 `[TB] PASS`를 내고 `$finish`까지 갔는데, xsim의 문제는 비정상 종료 코드뿐인 경우.
+
+    xsim이 `## quit` 이후 종료 중에 크래시(`EXCEPTION_ACCESS_VIOLATION`, `hs_err_pid*.log`)하면 이렇게 된다.
+    `analyze`는 사실대로 FAIL로 두고, 이 함수로 실행기가 재실행할지 정한다 (크래시한 실행을 그대로 PASS로 믿지 않기 위해).
+    """
+    xs = [e for e in res.errors if e.stage == "xsim"]
+    return (res.status == "FAIL" and res.tb_verdict == "PASS" and res.finish_time_ps is not None
+            and bool(xs) and all(e.code == "EXIT_CODE" for e in xs))

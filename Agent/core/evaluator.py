@@ -37,9 +37,30 @@ class Judged:
     duration_s: float
     workdir: str
     vcd_path: str | None = None
+    warnings: list[str] = field(default_factory=list)   # 8-35 재실행 같은 판정 보정 기록
 
 
-Runner = Callable[[list, str, str], Judged]     # (files, top, workdir) -> Judged
+Runner = Callable[[list, str, str], Judged]
+
+CRASH_RETRY_NOTE = "xsim이 [TB] PASS와 $finish 뒤 종료 중 비정상 종료해 재실행함"
+
+
+def judge_with_crash_retry(run_once: Callable[[str], tuple], workdir: str) -> tuple:
+    """8-35: 종료 크래시면 새 폴더에서 1회 재실행한다. run_once(workdir) -> (RunResult, SimResult).
+
+    돌려주는 값: (RunResult, SimResult, warnings). 재실행이 PASS면 그 결과, 두 번 다 같은 종료 크래시면
+    로그 근거(TB PASS, $finish 도달)로 PASS + 경고, 재실행이 다른 결과(진짜 FAIL 등)면 재실행 결과를 쓴다.
+    """
+    from core.analyzer import crashed_after_pass
+
+    rr, res = run_once(workdir)
+    if not crashed_after_pass(res):
+        return rr, res, []
+    rr2, res2 = run_once(workdir + "_retry")
+    if crashed_after_pass(res2):
+        res2.status = "PASS"
+        return rr2, res2, [CRASH_RETRY_NOTE + " (두 번 모두 종료 크래시, 로그 판정으로 PASS)"]
+    return rr2, res2, [CRASH_RETRY_NOTE + f" (재실행 결과 {res2.status})"]     # (files, top, workdir) -> Judged
 
 
 @dataclass
@@ -171,10 +192,13 @@ def xsim_runner() -> Runner:
     sim = XsimSim()
 
     def run(files: list, top: str, workdir: str) -> Judged:
-        rr = sim.run(files, top, workdir)
-        res = analyze(rr)
+        def once(wd: str):
+            rr = sim.run(files, top, wd)
+            return rr, analyze(rr)
+
+        rr, res, warnings = judge_with_crash_retry(once, workdir)
         xs = next((s.stdout for s in rr.steps if s.name == "xsim"), "")
         return Judged(res.status, res.tb_verdict, xs, rr.total_duration_s,
-                      str(res.workdir), res.vcd_path)
+                      str(res.workdir), res.vcd_path, warnings)
 
     return run

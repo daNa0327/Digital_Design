@@ -132,3 +132,55 @@ def test_report_is_json_serializable(bugs, tmp_path):
                    else _j("PASS", "PASS", wd=w), tmp_path)
     d = json.loads(json.dumps(rep.to_dict()))
     assert d["summary"]["total"] == 2 and d["aborted"] is False and len(d["results"]) == 2
+
+
+# ---------------------------------------------------------------------------------------------
+# 8-35: xsim이 [TB] PASS 뒤 종료 중 크래시하면 1회 재실행
+# ---------------------------------------------------------------------------------------------
+def _res(status, verdict, codes, finish=1000):
+    from core.models import ErrorItem, SimResult
+    return SimResult(status=status, tb_verdict=verdict, finish_time_ps=finish,
+                     errors=[ErrorItem(stage="xsim", code=c, message=c) for c in codes])
+
+
+def _runner(results):
+    calls = []
+
+    def once(wd):
+        calls.append(wd)
+        return ("rr" + str(len(calls)), results[len(calls) - 1])
+    once.calls = calls
+    return once
+
+
+def test_crashed_after_pass_판별():
+    from core.analyzer import crashed_after_pass
+    assert crashed_after_pass(_res("FAIL", "PASS", ["EXIT_CODE"]))
+    assert not crashed_after_pass(_res("FAIL", "FAIL", ["TB_FAIL", "EXIT_CODE"]))       # TB가 FAIL
+    assert not crashed_after_pass(_res("FAIL", "PASS", ["EXIT_CODE"], finish=None))      # $finish 전에 죽음
+    assert not crashed_after_pass(_res("FAIL", "PASS", [None, "EXIT_CODE"]))             # 런타임 에러가 있음
+    assert not crashed_after_pass(_res("PASS", "PASS", []))
+
+
+def test_종료_크래시면_새_폴더에서_재실행하고_PASS면_그_결과를_쓴다():
+    from core.evaluator import judge_with_crash_retry
+    once = _runner([_res("FAIL", "PASS", ["EXIT_CODE"]), _res("PASS", "PASS", [])])
+    rr, res, w = judge_with_crash_retry(once, "wd")
+    assert once.calls == ["wd", "wd_retry"] and rr == "rr2" and res.status == "PASS" and "재실행" in w[0]
+
+
+def test_두_번_다_종료_크래시면_로그_근거로_PASS와_경고():
+    from core.evaluator import judge_with_crash_retry
+    once = _runner([_res("FAIL", "PASS", ["EXIT_CODE"]), _res("FAIL", "PASS", ["EXIT_CODE"])])
+    _, res, w = judge_with_crash_retry(once, "wd")
+    assert res.status == "PASS" and "두 번 모두" in w[0]
+
+
+def test_재실행이_진짜_FAIL이면_그_결과를_쓰고_정상_FAIL은_재실행하지_않는다():
+    from core.evaluator import judge_with_crash_retry
+    once = _runner([_res("FAIL", "PASS", ["EXIT_CODE"]), _res("FAIL", "FAIL", ["TB_FAIL"])])
+    _, res, w = judge_with_crash_retry(once, "wd")
+    assert res.status == "FAIL" and "재실행 결과 FAIL" in w[0]
+    once = _runner([_res("FAIL", "FAIL", ["TB_FAIL"])])
+    _, res, w = judge_with_crash_retry(once, "wd")
+    assert once.calls == ["wd"] and res.status == "FAIL" and w == []

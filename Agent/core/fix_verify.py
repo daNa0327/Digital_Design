@@ -38,8 +38,11 @@ def sim_summary(j: Judged) -> dict[str, Any]:
     total, mm = parse_checks(j.xsim_stdout or "")
     first = [{"t_ps": f.t_ps, "signal": f.signal, "expected": f.expected, "got": f.got}
              for f in fails[:MAX_FIRST_FAILURES]]
-    return {"status": j.status, "tb_verdict": j.tb_verdict, "n_check_fails": len(fails),
-            "checks_total": total, "mismatches": mm, "first_failures": first}
+    out = {"status": j.status, "tb_verdict": j.tb_verdict, "n_check_fails": len(fails),
+           "checks_total": total, "mismatches": mm, "first_failures": first}
+    if getattr(j, "warnings", None):
+        out["warnings"] = list(j.warnings)
+    return out
 
 
 def make_sim_fn(runner: Runner, tb_files: list[str | Path], tb_top: str, work_dir: str | Path) -> SimFn:
