@@ -31,17 +31,17 @@ RTL → RTL 분석 → TB 생성(선택) → 시뮬레이션 → 로그 분석 �
 
 ### 디렉터리 (요약)
 ```
-core/     models, 로그 파서, rtl_analyzer, vcd_reader/vcd_tools, bugs(변형 주입), evaluator,
+core/     models, 로그 파서, rtl_analyzer, vcd_reader/vcd_tools, bugs(변형 주입), evaluator, agent_run(실사용),
           tb_generator/tb_prompt/tb_check/tb_repair, compile_gate,
           debug_loop/debug_protocol/debug_tools/debug_eval, fix_verify, eval_report/eval_compare
 sim/      runner.py(run_tool, 타임아웃/프로세스 트리 종료), xsim 어댑터
 llm/      base, client, config, gemini, cache, limiter, fake
-scripts/  run_eval, run_debug_eval, verify_fixes, show_proposals, gen_tb, llm_ping,
+scripts/  run_agent(실사용), run_eval, run_debug_eval, verify_fixes, run_dbg.ps1(측정 재시도), show_proposals, gen_tb, llm_ping,
           compare_eval, make_baseline_report, make_rtl_summary, show_rtl
 dut/      sync_fifo/, spi/, uart/, i2c/ (각 rtl/, tb/, spec.md)
 bugs/     sync_fifo/bugs.json, spi/bugs.json, uart/bugs.json, i2c/bugs.json (변형 카탈로그)
 docs/     NOTES_p0.md ~ NOTES_ps8.md (Phase별 설계·결과 기록)
-tests/    pytest (전체 620개가 기대값)
+tests/    pytest (전체 641개가 기대값)
 runs/     실행 결과(results.json, work/ 등)
 ```
 
@@ -53,7 +53,7 @@ runs/     실행 결과(results.json, work/ 등)
 | 5 | RTL Analyzer | ✅ |
 | 6 | TB Generator(LLM 첫 도입), Compile Gate, LLM TB 평가 | ✅ |
 | 7 | Debug Agent Loop, 7-5 수정안 검증(`rerun_sim`, `check_fix`) | ✅ |
-| 8 | 새 DUT로 일반화 확인(SPI → UART → I2C), Regression/Report, 통합 실행(`run_agent.py` + `run_agent.bat`) | 🚧 8-1 진행 중 |
+| 8 | 새 DUT로 일반화 확인(SPI → UART → I2C), Regression/Report, 통합 실행(`run_agent.py` + `run_agent.bat`) | 🚧 8-3 진행 중 (`run_agent` 구현, 실제 LLM 확인 전) |
 
 ---
 
@@ -141,6 +141,6 @@ sync_fifo에서 튜닝한 Agent를 **그대로** SPI에 돌려야 일반화 성�
 ---
 
 ## 8. 테스트
-- `pytest -q` 전체 620개가 기대값(F3+F4 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
+- `pytest -q` 전체 641개가 기대값(8-35·8-16·1-5 수정, run_agent 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
 - Icarus가 없는 환경에서는 일부 테스트가 건너뛰거나 실패할 수 있다. 실패하면 환경 문제인지 코드 문제인지 구분해서 보고한다.
 - `sim` 패키지(`sim/runner.py`)가 없으면 `core/compile_gate.py` import가 실패한다. 프로젝트 루트에서 실행한다.

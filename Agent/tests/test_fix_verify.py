@@ -405,3 +405,18 @@ def test_재시뮬_FAIL한_수정안을_보고하면_빠지고_기록된다(env)
     assert c1.run["report"]["fix_proposal_ids"] == [] and c1.run["stripped_fix_ids"] == [1]
     assert c1.fix["category"] == "no_fix"
     assert summarize_cases(rep.cases)["stripped_fix_cases"] == ["B01"]
+
+
+def test_기능적_위치_보조_지표는_다른_줄을_고쳤지만_PASS한_케이스를_따로_센다():
+    """8-28: wrong_line인데 수정이 fixed_pass면 functional_only에 들어가고 보조 비율에만 더해진다 (exact는 그대로)."""
+    def case(bid, cat, fix):
+        c = Case(bid, "pointer", "evaluated", "FAIL", truth={}, run={"status": "final", "report": {}, "steps": [],
+                 "n_steps": 1, "n_tool_calls": 1, "llm_calls": 1, "cached_calls": 0, "format_errors": 0,
+                 "rejected_reports": 0, "input_tokens": 0, "output_tokens": 0},
+                 score={"category": cat, "verdict": "rtl_bug", "file_ok": True, "line_delta": 0, "confidence": "high"})
+        c.fix = {"category": fix}
+        return c
+    s = summarize_cases([case("B1", "exact", "fixed_golden"), case("B2", "wrong_line", "fixed_pass"),
+                         case("B3", "wrong_line", "no_fix")])
+    assert s["functional_only"] == ["B2"] and s["exact_rate"] == pytest.approx(1 / 3)
+    assert s["functional_located_rate"] == pytest.approx(2 / 3)

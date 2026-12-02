@@ -191,6 +191,10 @@ def summarize_cases(cases: list[Case]) -> dict[str, Any]:
         "timing_gate_cases": [c.bug_id for c in ev if c.run.get("timing_gate_rejections")],
         "located_but_not_fixed": [c.bug_id for c in fixed if c.score["category"] in ("exact", "near")
                                   and c.fix["category"] not in ("fixed_golden", "fixed_pass")],
+        # 8-28 보조 지표: 정답 줄과 다른 곳을 고쳤지만 그 수정이 TB를 통과한 케이스 (B01처럼 DIV 정의를 고친 경우).
+        # 주 지표(exact)는 그대로 두고, "기능적으로는 맞힌" 케이스를 따로 센다.
+        "functional_only": [c.bug_id for c in fixed if c.score["category"] not in ("exact", "near")
+                            and c.fix["category"] in ("fixed_golden", "fixed_pass")],
         "n_cases": len(cases), "n_evaluated": n,
         "n_not_failed": sum(c.outcome == "not_failed" for c in cases),
         "n_not_run": sum(c.outcome == "not_run" for c in cases),
@@ -201,6 +205,9 @@ def summarize_cases(cases: list[Case]) -> dict[str, Any]:
         "file_accuracy": rate(cat["exact"] + cat["near"] + cat["wrong_line"]),
         "exact_rate": rate(cat["exact"]),
         "located_rate": rate(cat["exact"] + cat["near"]),
+        "functional_located_rate": rate(cat["exact"] + cat["near"] + sum(
+            1 for c in fixed if c.score["category"] not in ("exact", "near")
+            and c.fix["category"] in ("fixed_golden", "fixed_pass"))),
         "mean_steps_final": _mean(steps),
         "mean_steps_all": total_steps / n if n else None,
         "mean_tool_calls": _mean([c.run["n_tool_calls"] for c in ev]),
@@ -362,6 +369,7 @@ def render_markdown(report: DebugEvalReport, label: str = "") -> str:
           f"| 파일을 맞힘 | {_pct(s['file_accuracy'])} |",
           f"| **정확한 줄** | {_pct(s['exact_rate'])} |",
           f"| **정답 줄 ±{m.get('near')}줄 이내** | {_pct(s['located_rate'])} |",
+          f"| 기능적 위치 정답 (±줄 이내 + 다른 곳을 고쳤지만 TB 통과, 보조 지표) | {_pct(s.get('functional_located_rate'))} |",
           f"| 평균 단계 수 (보고서를 낸 케이스) | {_num(s['mean_steps_final'])} |",
           f"| 평균 도구 호출 수 | {_num(s['mean_tool_calls'])} |",
           f"| LLM 호출 (캐시 제외) / 캐시 | {s['llm_calls']} / {s['cached_calls']} |",

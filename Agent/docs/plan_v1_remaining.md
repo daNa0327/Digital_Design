@@ -104,3 +104,17 @@ LLM 호출이 거의 필요 없는 작업이 대부분이다. 각 단계는 pyte
 | 3 | 단계 3 (UART RTL, 사용자 결정) | 0 | 사용자 일정 |
 | 4 | 단계 4 (NOTES·README) | 0 | 1일 |
 | 5 | 단계 5 (async FIFO 적용 사례) | 수십 회 | 1~2일 |
+
+## 6. 진행 상황 (2026-12-02)
+
+| 단계 | 항목 | 상태 |
+|---|---|---|
+| 1 | 8-35 xsim 종료 크래시 → `crashed_after_pass` + 실행기 1회 재실행 | ✅ |
+| 1 | 8-16 `--resume` 모호성 차단, 측정 스크립트 `scripts/run_dbg.ps1` (결과 폴더를 `--out`으로 고정) | ✅ |
+| 1 | 1-5 경로 공백 + (작업 중 발견) **한글 경로**: `files.f` 따옴표 + Windows `mbcs` | ✅ |
+| 2 | `core/agent_run.py`, `scripts/run_agent.py`, `run_agent.bat`: 입력 검사(2-4), TIMEOUT 경고(3-1), 등급 리포트, 전송 실패 재시도, 가설 재실행, 생성 TB 표시(6-6) | ✅ (가짜 LLM 테스트, 실제 xsim PASS 경로 확인) |
+| 2 | 8-28 보조 지표 `functional_located_rate` | ✅ |
+| 2 | 8-26 `docs/tb_guide.md` | ✅ |
+| 2 | **실제 LLM으로 `run_agent` FAIL 케이스 확인** (SPI 변형 1~2개) | ⏳ 다음 (LLM 호출 필요) |
+| 3 | 8-11 UART RTL 결정 | ⏳ 사용자 |
+| 4~5 | NOTES_ps8·README, async FIFO 적용 사례 | ⏳ |
