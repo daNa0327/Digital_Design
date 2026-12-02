@@ -3,7 +3,7 @@
 
 평가 하네스(`debug_eval`)와 다른 점
 - 정답(골든)이 없다. 판정 기준은 사람 TB다 (TB 품질이 정확도의 상한).
-- 결과를 점수가 아니라 **등급**으로 낸다. 등급별 신뢰도는 측정값이다 (`RELIABILITY`, docs/plan_v1_remaining.md):
+- 결과를 점수가 아니라 **등급**으로 낸다. 등급별 신뢰도는 측정값이다 (`RELIABILITY`, docs/v1/plan_v1_remaining.md):
     검증됨  보고한 수정을 적용하면 사람 TB를 통과함 (rerun_sim PASS, F5가 보장). 위치 정확도 dev 98%, UART 95%, I2C 100%
     가설    rtl_bug 보고는 있지만 검증된 수정이 없음. 위치 정확도 dev 59%, held-out 13~14% → 참고 단서로만
     미확인  원인을 특정하지 못함 (unknown, 보고서 없음)
@@ -36,7 +36,7 @@ TIERS = ("pass", "verified", "hypothesis", "unknown", "not_run")
 TRANSPORT_FAIL = frozenset({"llm_error", "format_errors"})     # 다시 돌리면 달라질 수 있는 실패
 LIMIT_STOP = frozenset({"quota", "budget"})                    # 다시 돌려도 안 되는 실패 (한도)
 
-# 등급별 측정된 위치 정확도 (최종본 2ef455f, 1회 실행씩. 근거: docs/plan_v1_remaining.md §1)
+# 등급별 측정된 위치 정확도 (최종본 2ef455f, 1회 실행씩. 근거: docs/v1/plan_v1_remaining.md §1)
 RELIABILITY = {
     "verified": "측정상 이 등급의 원인 위치 정확도는 95% 이상이다 (개발 세트 98%, held-out UART 95%, I2C 100%). "
                 "단, '검증됨'은 제출한 TB를 통과한다는 뜻이라 TB가 검사하지 않는 동작은 보장하지 않는다.",
@@ -109,9 +109,9 @@ def collect_input(dut_dir: str | Path, tb: str | Path | None = None,
     # 2-4: 판정은 TB의 [TB] PASS/FAIL 규약에만 의존한다 (xsim 종료 코드는 $error에서도 0)
     if "[TB] PASS" not in code or "[TB] FAIL" not in code:
         problems.append("TB에 판정 마커가 없습니다. 마지막에 \"[TB] PASS\" 또는 \"[TB] FAIL: ...\" 한 줄을 출력해야 "
-                        "판정할 수 있습니다 (docs/tb_guide.md).")
+                        "판정할 수 있습니다 (tb_guide.md).")
     if "CHECK_FAIL" not in code:
-        warnings.append("TB가 CHECK_FAIL 줄을 출력하지 않습니다. Agent가 받는 실패 증거가 약해집니다 (docs/tb_guide.md).")
+        warnings.append("TB가 CHECK_FAIL 줄을 출력하지 않습니다. Agent가 받는 실패 증거가 약해집니다 (tb_guide.md).")
     if re.search(r"(?m)^\s*`timescale", code) and not any(
             re.search(r"(?m)^\s*`timescale", p.read_text(encoding="utf-8", errors="replace")) for p in rtl):
         warnings.append("TB에만 `timescale이 있습니다. xsim은 XSIM 43-4099로 elab에 실패할 수 있습니다.")

@@ -1,7 +1,7 @@
 # CLAUDE.md — RTL Verification AI Agent (RVA)
 
 > 프로젝트 루트(`Agent/`)에 두고 커밋한다. 개인 환경·계획·진로 관련 내용은 `CLAUDE.local.md`(gitignore)에 있다. 두 파일을 모두 읽는다.
-> 이 파일과 실제 코드/NOTES가 다르면 **코드와 `docs/NOTES_ps*.md`가 맞고**, 이 파일을 고친다.
+> 이 파일과 실제 코드/NOTES가 다르면 **코드와 `docs/<버전>/NOTES_ps*.md`가 맞고**, 이 파일을 고친다.
 
 ## 1. 작업 규칙
 
@@ -11,7 +11,7 @@
 - **결과의 한계를 숨기지 않는다.** Icarus에서만 확인한 것, 가정한 것, 낙관적인 수치, xsim 미확인은 반드시 그렇게 표시한다.
 - 확정 표현("이것만 하면 된다")을 쓰지 않고, 모르는 것을 아는 척하지 않는다.
 - 단계는 작게 나누고 단계마다 pytest로 확인한 뒤 git 커밋한다. 커밋 전에 diff 요약을 보여준다.
-- Phase가 끝나면 (a) 끝난 Phase의 `docs/NOTES_ps<N>.md`를 새로 쓰고 (b) 이전 NOTES와 `README.md`를 갱신한다.
+- Phase가 끝나면 (a) 끝난 Phase의 `docs/<버전>/NOTES_ps<N>.md`를 새로 쓰고 (b) 이전 NOTES와 `README.md`를 갱신한다.
 - 코드를 줄 때는 설계 개념 → 구조 → 코드 → 테스트 → 확인 포인트 순으로 설명한다. "완성된 코드 작성해줘"라고 명확히 요청받으면 완성 코드를 바로 준다.
 - 에러가 오면: 원인 → 관련 RTL/도구 개념 → 수정 방법 → 수정 코드 → 왜 맞는지 → 검증 방법.
 
@@ -40,8 +40,11 @@ scripts/  run_agent(실사용), run_eval, run_debug_eval, verify_fixes, run_dbg.
           compare_eval, make_baseline_report, make_rtl_summary, show_rtl
 dut/      sync_fifo/, spi/, uart/, i2c/ (각 rtl/, tb/, spec.md)
 bugs/     sync_fifo/bugs.json, spi/bugs.json, uart/bugs.json, i2c/bugs.json (변형 카탈로그)
-docs/     NOTES_p0.md ~ NOTES_ps8.md (Phase별 기록), fix_design_ps8.md(측정·수정 설계), trouble_shooting_report.md(문제 71건),
-          tb_guide.md(TB 작성 규약), plan_v1_remaining.md(v1 남은 일)
+docs/v1/  NOTES_ps0.md ~ NOTES_ps8.md (Phase별 기록), trouble_shooting_report.md(문제 71건), plan_v1_remaining.md(v1 남은 일)
+          (fix_design_ps8.md는 삭제, 커밋 bd83772에 남아 있음. 요약은 NOTES_ps8)
+docs/v1.5/ v1.5 문서 자리
+tb_guide.md  run_agent용 TB 작성 규약 (프로젝트 루트)
+reports/  run_agent 리포트. reports/test/ = v1 평가 리포트 (평가 스크립트 기본 출력은 아직 reports/)
 tests/    pytest (전체 642개가 기대값)
 runs/     실행 결과(results.json, work/ 등)
 ```
@@ -85,7 +88,7 @@ runs/     실행 결과(results.json, work/ 등)
 
 ---
 
-## 5. 측정된 결과 (v1 최종, 자세한 것은 `docs/NOTES_ps8.md`)
+## 5. 측정된 결과 (v1 최종, 자세한 것은 `docs/v1/NOTES_ps8.md`)
 
 - **최종 Agent = 커밋 `2ef455f`** (F1+F2a+F2b+F3a/F3b+F4+F5, 2026-11-30 사용자 합의로 고정). F3c는 채택 안 함(`exp/f3c` 브랜치 `35f949b`).
 - 위치 exact, 기준선 → 최종: sync_fifo 15→15/17 (회귀), SPI 16→22/30 (개발 세트), UART 19→21/30, I2C 7→9/30 (held-out). still_fail 모든 세트 0.

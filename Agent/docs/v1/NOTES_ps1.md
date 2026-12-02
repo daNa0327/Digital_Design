@@ -266,7 +266,7 @@ vcd_path  : None
 |---|---|---|
 | `xsim`의 종료 코드 (`$error`, `$fatal`) | ✅ | Phase 2에서 확인: 정상, `$error`, `$fatal` 모두 **0**. 시뮬레이션 FAIL은 로그로 판정 |
 | `$error`/`$fatal`/`[TB] PASS|FAIL`의 xsim 로그 형식 | ✅ | Phase 2에서 샘플 수집 완료 (`tests/data/xsim_*.log`) |
-| 타임아웃으로 죽인 `xsim`의 VCD | ⚠️ | `close_vcd`가 실행되지 않아 비었거나 잘렸을 수 있다고 봤으나, Phase 3에서 확인한 결과 **읽을 수 있는 불완전한 파일이 남고** 끊기는 지점은 실행마다 다르다 (2.4~94MB, 마지막 줄은 온전). 완전하다는 보장은 여전히 없음 (`docs/NOTES_ps3.md` 3.2절) |
+| 타임아웃으로 죽인 `xsim`의 VCD | ⚠️ | `close_vcd`가 실행되지 않아 비었거나 잘렸을 수 있다고 봤으나, Phase 3에서 확인한 결과 **읽을 수 있는 불완전한 파일이 남고** 끊기는 지점은 실행마다 다르다 (2.4~94MB, 마지막 줄은 온전). 완전하다는 보장은 여전히 없음 (`docs/v1/NOTES_ps3.md` 3.2절) |
 | 타임아웃의 비Windows 지원 | ⏸ | `_kill_tree`는 Windows 기준. 다른 OS는 `proc.kill()`만 호출 |
 | 경로에 공백이 있는 경우 | ⏸ | `files.f`에 따옴표가 필요할 수 있음. 현재 경로에는 공백 없음 |
 | `xelab` 첫 실행 시간 편차 | ⚠️ | 8.3초 → 3.0초. 도구 로딩/캐시 효과로 **추정** |
@@ -275,7 +275,7 @@ vcd_path  : None
 Phase 0에서 이어진 항목:
 
 - ⏸ **async FIFO `empty` 계산 비대칭**: 코드상 사실은 확인됨, 오동작은 시뮬 미확인. Agent 완성 후 수정하면서 적용 사례로 문서화 예정.
-- ✅ **골든 DUT 문제**: 위 DUT는 골든이 될 수 없으므로 Phase 4에서 평가용 골든은 별도 DUT(Sync FIFO)로 시작했다 (`docs/NOTES_ps4.md`).
+- ✅ **골든 DUT 문제**: 위 DUT는 골든이 될 수 없으므로 Phase 4에서 평가용 골든은 별도 DUT(Sync FIFO)로 시작했다 (`docs/v1/NOTES_ps4.md`).
 - ✅ **기준 TB가 self-checking이 아님**: async FIFO 기준 TB는 여전히 그렇지만, Phase 4에서 sync FIFO용 self-checking TB를 따로 만들어 기준선으로 사용했다.
 
 ## 8. 작업 중 얻은 교훈

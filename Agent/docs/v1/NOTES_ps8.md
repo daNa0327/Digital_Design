@@ -1,7 +1,7 @@
 # Phase 8: 새 DUT로 일반화 확인, Debug Agent 개선, 실사용 진입점 (`run_agent`)
 
 > 기간 2026-11-25 ~ 12-02. Phase 8 완료 (v1의 마지막 Phase).
-> 세부 기록: 측정과 수정 설계는 `docs/fix_design_ps8.md`, 문제 전체 목록과 처리 상태는 `docs/trouble_shooting_report.md`, 남은 일은 `docs/plan_v1_remaining.md`.
+> 세부 기록: 측정과 수정 설계 원문은 `docs/fix_design_ps8.md`였고 지금은 삭제됨 (커밋 `bd83772`에 남아 있음, 요약은 이 문서 2~4절). 문제 전체 목록과 처리 상태는 `docs/v1/trouble_shooting_report.md`, 남은 일은 `docs/v1/plan_v1_remaining.md`.
 
 Phase 7의 Debug Agent는 sync_fifo 하나(17개 변형)에서만 측정했고, 그 세트를 보고 도구와 형식을 고쳤다. 그래서 일반 성능을 낙관할 수 있었다.
 Phase 8의 목적은 세 가지였다.
@@ -122,7 +122,7 @@ UART·I2C는 held-out이라 수치만 기록하고 케이스 내용은 수정 �
 - **해결된 것:** 단계 부족, 보고서 없음, 형식 오류 연속 중단, 틀린 수정안 보고(still_fail). 수정안 품질(golden)은 모든 세트에서 올랐다.
 - **크게 개선되지 않은 것:** held-out의 위치 정확도는 +2씩이라 1회 측정의 변동 범위 안이다. "위치 정확도가 크게 올랐다"고 주장할 근거는 없다.
 - **가장 중요한 결과:** 검증된 수정안이 붙은 보고서는 모든 세트에서 95% 이상 맞았고, 검증 안 된 보고서는 held-out에서 13~14%만 맞았다. 그래서 실사용 리포트는 결과를 등급으로 나눠 보여 준다 (6절).
-- **I2C가 낮은 이유 (8-26 감사):** `not_rtl_bug`는 모두 "단계 부족/추가 조사 필요" unknown이고, `wrong_file` 7건 중 6건이 중심 파일 `Master_FSM.v`를 지목했다 (두 모듈 상호작용 추적 실패). TB의 첫 실패 체크가 `bit_count`·`addr_bits` 같은 트랜잭션 집계값이라 RTL 위치로 좁히기 어렵다. TB 정확성 결함은 아니다 (골든 PASS, 30/30). 대응으로 `docs/tb_guide.md`(체크 이름은 RTL 신호 이름으로, 집계 체크에는 괄호 문맥)를 썼다.
+- **I2C가 낮은 이유 (8-26 감사):** `not_rtl_bug`는 모두 "단계 부족/추가 조사 필요" unknown이고, `wrong_file` 7건 중 6건이 중심 파일 `Master_FSM.v`를 지목했다 (두 모듈 상호작용 추적 실패). TB의 첫 실패 체크가 `bit_count`·`addr_bits` 같은 트랜잭션 집계값이라 RTL 위치로 좁히기 어렵다. TB 정확성 결함은 아니다 (골든 PASS, 30/30). 대응으로 `tb_guide.md`(체크 이름은 RTL 신호 이름으로, 집계 체크에는 괄호 문맥)를 썼다.
 
 ---
 

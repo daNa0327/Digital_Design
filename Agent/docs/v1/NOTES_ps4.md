@@ -170,8 +170,8 @@ ERROR: [XSIM 43-4099] ... Module sync_fifo doesn't have a timescale but at least
 | 골든 DUT가 sync FIFO 하나뿐 | ⏸ | UART, SPI, I2C로 확장 예정 |
 | async FIFO의 self-checking TB | ⏸ | 아직 없음. `empty` 비대칭 의심은 계속 보류 |
 | 어댑터의 기본 timescale 옵션 | ⏸ | 지금은 TB에서 지시문을 빼는 것으로 회피 |
-| LLM이 만든 TB의 평가 | ✅ | Phase 6에서 측정: 골든 PASS, mutation score 100% (1회 생성, `docs/NOTES_ps6.md`) |
-| Agent의 원인 위치 정확도 | ✅ | Phase 7에서 측정: 17개 중 정확한 줄 88% (v0a~v0e, 실행 간 변동 있음, `docs/NOTES_ps7.md`). 수정안 정확성은 7-5에서 별도 측정 |
+| LLM이 만든 TB의 평가 | ✅ | Phase 6에서 측정: 골든 PASS, mutation score 100% (1회 생성, `docs/v1/NOTES_ps6.md`) |
+| Agent의 원인 위치 정확도 | ✅ | Phase 7에서 측정: 17개 중 정확한 줄 88% (v0a~v0e, 실행 간 변동 있음, `docs/v1/NOTES_ps7.md`). 수정안 정확성은 7-5에서 별도 측정 |
 
 ## 8. 작업 중 얻은 교훈
 
@@ -181,7 +181,7 @@ ERROR: [XSIM 43-4099] ... Module sync_fifo doesn't have a timescale but at least
 - **파일 이동은 테스트가 가장 먼저 알려 준다.** `dut` 폴더 이름(`sync_fifo.v`)이 어긋나고 Phase 0용 파일이 함께 옮겨져 기존 테스트 5개가 실패했다. 폴더 구조가 바뀌면 `pytest` 개수부터 확인한다.
 - **TB 로그는 파서 규약에 맞춘다.** 마커 한 줄만 `[TB] PASS/FAIL`로 쓰고 상세는 다른 접두로 분리해서 Phase 2 파서와 간섭하지 않게 했다.
 
-## 9. 다음 단계 (Phase 5: RTL Analyzer) — ✅ 완료, 결과는 `docs/NOTES_ps5.md`
+## 9. 다음 단계 (Phase 5: RTL Analyzer) — ✅ 완료, 결과는 `docs/v1/NOTES_ps5.md`
 
 | 확인된 사실 | 설계 |
 |---|---|

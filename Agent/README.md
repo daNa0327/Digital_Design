@@ -35,7 +35,7 @@ Verilog RTL과 사람이 쓴 self-checking Testbench를 넣으면 **시뮬레이
 - Agent는 파형 도구를 스스로 거의 쓰지 않습니다. 첫 메시지에 실패 신호 파형을 넣어 보완했습니다.
 - UART RTL에는 견고성 약점(start 비트 재확인, `rx` 동기화기, 1클럭 `tx_start`)이 있습니다. 기능은 TB 조건에서 정상이고, v1에서는 측정 기준을 지키려고 고치지 않았습니다.
 
-자세한 기록: `docs/NOTES_ps8.md`, 측정·수정 설계 `docs/fix_design_ps8.md`, 문제 71건의 원인과 처리 `docs/trouble_shooting_report.md`.
+자세한 기록: `docs/v1/NOTES_ps8.md`(측정과 수정 설계 포함), 문제 71건의 원인과 처리 `docs/v1/trouble_shooting_report.md`.
 
 ## 🔍 직접 분석하고 해결한 문제 (예)
 
@@ -49,7 +49,7 @@ Verilog RTL과 사람이 쓴 self-checking Testbench를 넣으면 **시뮬레이
 
 ## 🚀 사용 방법 (`run_agent`)
 
-1. `dut/<이름>/`에 `rtl/*.v`, `tb/<self-checking TB 1개>`, `spec.md`(권장)를 넣습니다. TB 작성 규약은 `docs/tb_guide.md`.
+1. `dut/<이름>/`에 `rtl/*.v`, `tb/<self-checking TB 1개>`, `spec.md`(권장)를 넣습니다. TB 작성 규약은 `tb_guide.md`.
 2. `run_agent.bat <이름>`을 실행합니다 (인자 없이 실행하면 `dut/` 목록을 보여 줍니다).
 3. 결과는 `reports/agent_<이름>_<시각>.md`(리포트)와 `runs/agent_<이름>_<시각>/result.json`에 생깁니다.
 
@@ -88,9 +88,9 @@ python -m scripts.run_agent --dut runs\mutant_dut\spi_B15
 | `scripts/` | CLI: 실사용(`run_agent`), 평가(`run_eval`, `run_debug_eval`, `verify_fixes`, `run_dbg.ps1`), TB 생성(`gen_tb`), 분석·리포트 도구 | ✅ |
 | `dut/` | 평가 DUT: `sync_fifo`, `spi`, `uart`, `i2c` (각 `rtl/`, `tb/`, `spec.md`) | ✅ |
 | `bugs/` | DUT별 변형 카탈로그와 정답 메타데이터 (sync FIFO 17+2, SPI·UART·I2C 각 30+2) | ✅ |
-| `reports/` | 평가 리포트(`debug_eval_*`, `fix_check_*`), TB 비교, `run_agent` 리포트 | ✅ |
+| `reports/` | `run_agent` 리포트. `reports/test/`에 v1 평가 리포트(`debug_eval_*`, `fix_check_*`, TB 비교) | ✅ |
 | `tests/` | 단위·통합 테스트 642개, 실제 xsim 로그·VCD 샘플(`tests/data/`) | ✅ |
-| `docs/` | Phase별 개발 기록 (`NOTES_p0.md` ~ `NOTES_ps8.md`), 수정 설계, 트러블슈팅 보고서, TB 작성 가이드 | ✅ |
+| `docs/` | `v1/`: Phase별 개발 기록(`NOTES_ps0.md` ~ `NOTES_ps8.md`), 트러블슈팅 보고서, 남은 계획. `v1.5/`: 다음 버전 문서 자리 | ✅ |
 | `Manual_test/` | 자동화 전에 `xvlog → xelab → xsim` 흐름을 손으로 검증한 기록 (async FIFO) | ✅ |
 | `runs/` | 실행마다 생성되는 작업 폴더, LLM 캐시와 한도 기록 (Git 추적 제외) | ✅ |
 
@@ -133,8 +133,9 @@ Agent/
 │   ├── make_rtl_summary.py, show_proposals.py, run_once.py, llm_ping.py
 ├── dut/{sync_fifo,spi,uart,i2c}/   # rtl/, tb/, spec.md
 ├── bugs/{sync_fifo,spi,uart,i2c}/bugs.json
-├── reports/                    # 평가 리포트, run_agent 리포트
-├── docs/                       # NOTES_p0 ~ NOTES_ps8, fix_design_ps8, trouble_shooting_report, tb_guide, plan_v1_remaining
+├── reports/                    # run_agent 리포트, test/ = v1 평가 리포트
+├── docs/v1/                    # NOTES_ps0 ~ NOTES_ps8, trouble_shooting_report, plan_v1_remaining
+├── tb_guide.md                 # run_agent용 TB 작성 규약
 ├── tests/                      # pytest 642개, data/ (실제 xsim 로그·VCD)
 ├── Manual_test/                # Phase 0 수동 실행 (async FIFO)
 ├── pytest.ini
@@ -257,7 +258,7 @@ FAIL일 때만 동작합니다. LLM이 도구를 골라 쓰며 **가설 → 증�
 | 보고서 검증 | 없는 단계·줄·수정안 인용 거부, 근거 없는 타이밍 주장 1회 거부, **재시뮬레이션 PASS가 아닌 수정안은 코드로 제거** |
 | 결과 분류 (평가) | 위치: `exact / near / wrong_line / wrong_file / not_rtl_bug / no_report`. 수정안: `fixed_golden / fixed_pass / still_fail / unverified / no_fix` |
 
-Phase 7(sync FIFO)과 Phase 8(SPI 개발 세트)에서 찾은 문제와 수정(F1~F5)의 근거·측정은 `docs/NOTES_ps7.md`, `docs/NOTES_ps8.md`, `docs/fix_design_ps8.md`에 있습니다.
+Phase 7(sync FIFO)과 Phase 8(SPI 개발 세트)에서 찾은 문제와 수정(F1~F5)의 근거·측정은 `docs/v1/NOTES_ps7.md`, `docs/v1/NOTES_ps8.md`에 있습니다.
 
 ### 평가 하네스 (✅)
 
@@ -271,7 +272,7 @@ Phase 7(sync FIFO)과 Phase 8(SPI 개발 세트)에서 찾은 문제와 수정(F
 | 일반 변형 | COMPILE/ELAB_ERROR, TIMEOUT | `invalid` (점수 제외) |
 | 동등 변형 | 생존 | `equivalent_ok` |
 
-사람 TB 기준선 (실제 xsim): sync FIFO 17/17, SPI 30/30, UART 30/30, I2C 30/30, invalid 0. LLM이 생성한 TB(sync FIFO)는 3회 중 2회 골든 PASS 후 100%였고, 점수가 포화되어 TB 품질을 구분하지 못했습니다 (`docs/NOTES_ps6.md`).
+사람 TB 기준선 (실제 xsim): sync FIFO 17/17, SPI 30/30, UART 30/30, I2C 30/30, invalid 0. LLM이 생성한 TB(sync FIFO)는 3회 중 2회 골든 PASS 후 100%였고, 점수가 포화되어 TB 품질을 구분하지 못했습니다 (`docs/v1/NOTES_ps6.md`).
 
 ## 🧪 Verification of the Tooling
 
@@ -317,15 +318,15 @@ python -m scripts.show_rtl dut/spi/rtl
 
 | Phase | 내용 | 상태 |
 |---|---|---|
-| 0 | `xvlog → xelab → xsim` 수동 실행, Tcl로 VCD 생성 검증 (`docs/NOTES_p0.md`) | ✅ |
-| 1 | `XsimSim` 어댑터: 격리 실행, 중단 정책, 타임아웃과 프로세스 트리 종료 (`docs/NOTES_ps1.md`) | ✅ |
-| 2 | 로그 파서와 `SimResult` 판정 (`docs/NOTES_ps2.md`) | ✅ |
-| 3 | VCD Reader와 Agent용 도구 (`docs/NOTES_ps3.md`) | ✅ |
-| 4 | 골든 DUT(sync FIFO), self-checking TB, 버그 주입 세트, 평가 하네스 (`docs/NOTES_ps4.md`) | ✅ |
-| 5 | RTL Analyzer (`docs/NOTES_ps5.md`) | ✅ |
-| 6 | TB Generator + Compile Gate, LLM 계층(Gemini 무료 등급) (`docs/NOTES_ps6.md`) | ✅ |
-| 7 | Debug Agent Loop: 도구, 대화 규약, 루프, 평가 하니스, 수정안 검증 (`docs/NOTES_ps7.md`) | ✅ |
-| 8 | SPI·UART·I2C로 일반화 확인, Agent 수정 F1~F5, held-out 측정, 실사용 진입점 `run_agent` (`docs/NOTES_ps8.md`) | ✅ |
+| 0 | `xvlog → xelab → xsim` 수동 실행, Tcl로 VCD 생성 검증 (`docs/v1/NOTES_ps0.md`) | ✅ |
+| 1 | `XsimSim` 어댑터: 격리 실행, 중단 정책, 타임아웃과 프로세스 트리 종료 (`docs/v1/NOTES_ps1.md`) | ✅ |
+| 2 | 로그 파서와 `SimResult` 판정 (`docs/v1/NOTES_ps2.md`) | ✅ |
+| 3 | VCD Reader와 Agent용 도구 (`docs/v1/NOTES_ps3.md`) | ✅ |
+| 4 | 골든 DUT(sync FIFO), self-checking TB, 버그 주입 세트, 평가 하네스 (`docs/v1/NOTES_ps4.md`) | ✅ |
+| 5 | RTL Analyzer (`docs/v1/NOTES_ps5.md`) | ✅ |
+| 6 | TB Generator + Compile Gate, LLM 계층(Gemini 무료 등급) (`docs/v1/NOTES_ps6.md`) | ✅ |
+| 7 | Debug Agent Loop: 도구, 대화 규약, 루프, 평가 하니스, 수정안 검증 (`docs/v1/NOTES_ps7.md`) | ✅ |
+| 8 | SPI·UART·I2C로 일반화 확인, Agent 수정 F1~F5, held-out 측정, 실사용 진입점 `run_agent` (`docs/v1/NOTES_ps8.md`) | ✅ |
 
 **v1 이후 바로 할 것:** async FIFO에 `run_agent`를 적용해 실제 버그(수동 분석으로 찾은 `empty` 계산 비대칭)를 재현·분석·수정하는 적용 사례, UART 견고성 약점 수정.
 

@@ -1,6 +1,6 @@
 # RVA v1 남은 트러블 처리 계획 (held-out 측정 이후)
 
-> 작성 2026-12-01. 근거: `docs/trouble_shooting_report.md`(미해결 목록), `docs/fix_design_ps8.md`(측정 기록).
+> 작성 2026-12-01. 근거: `docs/v1/trouble_shooting_report.md`(미해결 목록), `docs/fix_design_ps8.md`(삭제됨, 커밋 `bd83772`)(측정 기록).
 > 최종 Agent는 커밋 `2ef455f`로 고정되어 있고 held-out 측정(uart1, i2c1)까지 끝났다. 이 문서는 **v1 안에서 처리할 것**과 **다음 버전으로 넘길 것**을 정한다.
 
 ## 1. 최종 측정 결과 요약 (수정 전 기준선 → 최종본 `2ef455f`)
@@ -76,7 +76,7 @@ LLM 호출이 거의 필요 없는 작업이 대부분이다. 각 단계는 pyte
 | 8-11 | UART RTL 설계 약점 3가지 (start 비트 재확인 없음, `rx` 동기화기 없음, `tx_start`를 tick에서만 봄) | held-out 측정이 끝났으므로 지금 결정할 수 있다. 고치면 골든·변형 카탈로그를 다시 맞추고 `run_eval`로 30/30 재확인. uart0·uart1 비교는 수정 전 골든 기준이라고 기록한다 |
 
 ### 단계 4. Phase 8 마무리
-- `docs/NOTES_ps8.md` 완성 (8-1 ~ 8-3 전체), 이전 NOTES와 `README.md` 갱신 (Verification Result에 위 표와 한계를 함께).
+- `docs/v1/NOTES_ps8.md` 완성 (8-1 ~ 8-3 전체), 이전 NOTES와 `README.md` 갱신 (Verification Result에 위 표와 한계를 함께).
 - 트러블슈팅 보고서의 상태 갱신.
 
 ### 단계 5. v1 완성 후 적용 사례
@@ -114,7 +114,7 @@ LLM 호출이 거의 필요 없는 작업이 대부분이다. 각 단계는 pyte
 | 1 | 1-5 경로 공백 + (작업 중 발견) **한글 경로**: `files.f` 따옴표 + Windows `mbcs` | ✅ |
 | 2 | `core/agent_run.py`, `scripts/run_agent.py`, `run_agent.bat`: 입력 검사(2-4), TIMEOUT 경고(3-1), 등급 리포트, 전송 실패 재시도, 가설 재실행, 생성 TB 표시(6-6) | ✅ (가짜 LLM 테스트, 실제 xsim PASS 경로 확인) |
 | 2 | 8-28 보조 지표 `functional_located_rate` | ✅ |
-| 2 | 8-26 `docs/tb_guide.md` | ✅ |
+| 2 | 8-26 `tb_guide.md` | ✅ |
 | 2 | 실제 LLM으로 `run_agent` FAIL 케이스 확인 (`scripts/make_mutant_dut.py`): SPI B15 → 검증됨, 골든과 같은 수정 (LLM 4회). B09 → 가설, 재실행 "다른 위치" 경고 (28회, 정답 위치는 두 번 다 못 짚음). 확인 중 리포트 결함 발견·수정: Agent 근거를 "도구로 확인한 것"으로 표시하고 있었음 (실제 FAIL인 재시뮬레이션을 PASS라고 쓴 근거가 그대로 나감, 8-37) | ✅ (케이스당 1회, 정확도 측정 아님) |
 | 3 | 8-11 UART RTL 결정: **v1에서는 고치지 않고 한계로 기록** (v1 이후 사용자가 수정해 적용 사례로) | ✅ 결정 |
 | 4 | `NOTES_ps8.md` 완성, `NOTES_ps7.md` 후속 메모, `README.md` 재작성(결과·한계·`run_agent` 사용법), `CLAUDE.md` 갱신 → **Phase 8 / v1 완료** | ✅ |

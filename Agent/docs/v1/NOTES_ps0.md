@@ -258,7 +258,7 @@ self.changes  = defaultdict(list)   # ID -> [(t, val)]
 
 | 항목 | 상태 | 비고 |
 |---|---|---|
-| 로그 5종 수집 (컴파일 에러, 엘라보레이션 에러, `$error` FAIL, 타임아웃) | ✅ | Phase 2에서 수집 완료 (`tests/data/`, `docs/NOTES_ps2.md` 참고) |
+| 로그 5종 수집 (컴파일 에러, 엘라보레이션 에러, `$error` FAIL, 타임아웃) | ✅ | Phase 2에서 수집 완료 (`tests/data/`, `docs/v1/NOTES_ps2.md` 참고) |
 | `empty` 버그 확장 실험 (`#100; $finish;`) | ⏸ | 수정은 Agent 완성 후 |
 | GTKWave로 alias/X 표시 재확인 | 미수행 | 6.2 참고. ID `*`가 토글한다는 사실 자체는 Phase 3에서 확인 |
 | 파형 #4 (읽기 값 순서 01→08) 확대 확인 | 미수행 | 235~260ns 등 읽기 구간 |
@@ -279,7 +279,7 @@ self.changes  = defaultdict(list)   # ID -> [(t, val)]
 3. Phase 2: 로그 파서 + 공통 `SimResult` (필요한 에러 케이스를 이때 하나씩 생성)
 4. Phase 3: VcdReader (ID 기준 저장, alias 처리, 구간 조회)
 
-※ 1~4 모두 완료되었다 (`docs/NOTES_ps1.md`, `NOTES_ps2.md`, `NOTES_ps3.md` 참고).
+※ 1~4 모두 완료되었다 (`docs/v1/NOTES_ps1.md`, `NOTES_ps2.md`, `NOTES_ps3.md` 참고).
 
 ## 13. 명령어 요약
 

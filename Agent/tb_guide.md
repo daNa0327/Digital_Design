@@ -2,7 +2,7 @@
 
 `run_agent`는 골든 없이 **사람이 쓴 TB를 판정 기준**으로 쓴다. 그래서 TB의 품질이 Agent 결과의 상한이다.
 이 문서는 (1) 판정이 되려면 반드시 지켜야 할 규약과 (2) Agent가 원인을 잘 찾게 돕는 권장 사항을 정리한다.
-근거는 Phase 4~8의 실측이다 (`docs/trouble_shooting_report.md`).
+근거는 Phase 4~8의 실측이다 (`docs/v1/trouble_shooting_report.md`).
 
 ## 1. 필수 규약 (어기면 판정이 틀리거나 실행되지 않는다)
 
