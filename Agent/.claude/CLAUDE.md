@@ -40,9 +40,10 @@ scripts/  run_agent(실사용), run_eval, run_debug_eval, verify_fixes, run_dbg.
           compare_eval, make_baseline_report, make_rtl_summary, show_rtl
 dut/      sync_fifo/, spi/, uart/, i2c/ (각 rtl/, tb/, spec.md)
 bugs/     sync_fifo/bugs.json, spi/bugs.json, uart/bugs.json, i2c/bugs.json (변형 카탈로그)
-docs/v1/  NOTES_ps0.md ~ NOTES_ps8.md (Phase별 기록), trouble_shooting_report.md(문제 71건), plan_v1_remaining.md(v1 남은 일)
+docs/     trouble_shooting_report.md(문제 72건, 전 버전 공통)
+docs/v1/  NOTES_ps0.md ~ NOTES_ps8.md (Phase별 기록), plan_v1_remaining.md(v1 남은 일)
           (fix_design_ps8.md는 삭제, 커밋 bd83772에 남아 있음. 요약은 NOTES_ps8)
-docs/v1.5/ v1.5 문서 자리
+docs/v1.5/ case_async_fifo.md(첫 적용 사례, 8-38 해결 방향), 이후 v1.5 문서
 tb_guide.md  run_agent용 TB 작성 규약 (프로젝트 루트)
 reports/  run_agent 리포트. reports/test/ = v1 평가 리포트 (평가 스크립트 기본 출력은 아직 reports/)
 tests/    pytest (전체 642개가 기대값)
@@ -111,7 +112,8 @@ runs/     실행 결과(results.json, work/ 등)
 - 무료 Gemini 한도: 로컬 카운터 약 493~499회에서 Google이 먼저 막는다. 초기화는 PT 자정(한국 17시). 30케이스 세트 1회가 하루 할당량의 대부분이다.
 
 ### 다음 (순서)
-1. async FIFO 적용 사례 (0-5): self-checking TB → `run_agent`로 재현·원인·수정 → 문서화. 수정은 사용자가 한다.
+1. ~~async FIFO 적용 사례 (0-5)~~ ✅ 2026-12-02: Agent가 `fifo_ctrl.v:84` 지목(가설), 사용자가 직접 수정해 PASS (`docs/v1.5/case_async_fifo.md`).
+   → v1.5 첫 항목 **8-38**: `rerun_sim`이 제안 하나만 적용해 여러 곳 수정을 검증 못 함 → `proposal_ids` 조합 적용 (F5·리포트·`check_fix`·규칙 7 함께).
 2. UART 견고성 약점 수정 (8-11, 사용자) → TB에 글리치·1클럭 펄스 체크 추가 → 적용 사례.
 3. v1.5: 반복 측정으로 변동 크기 측정(8-29), Agent 근거와 도구 결과 자동 대조(8-37), LLM TB 분포(6-6), 큰 VCD(3-2).
 4. v2: SystemVerilog + UVM. SVA가 실패 시각·신호를 직접 주면 파형 도구 미사용 문제를 구조적으로 해결할 수 있는지 확인.
@@ -122,7 +124,7 @@ runs/     실행 결과(results.json, work/ 등)
 - README는 취업용이다. "무엇을 설계했고 → 어떻게 구현/검증했고 → 어떤 문제를 해결했는가"가 드러나야 한다.
 - 구성: Overview, Spec, Architecture, Block/FSM Diagram, Module Hierarchy, RTL, Testbench, Simulation, Waveform, Verification Result, Key Learning, Future Improvement.
 - 정량 근거(mutation score, 위치 정확도, 수정 pass율)는 한계와 함께 쓴다. "AI가 만든 코드를 그대로 쓴다"를 AI 활용 역량으로 과대 포장하지 않는다. 사용자가 직접 분석하고 수정한 지점을 분명히 쓴다.
-- async FIFO RTL에서 수동 분석으로 찾은 버그는 Agent 완성 전에는 수정하지 않고, 완성 후 수정하면서 실제 적용 사례로 문서화한다.
+- async FIFO RTL에서 수동 분석으로 찾은 버그는 Agent 완성 후 사용자가 직접 수정했고 적용 사례로 문서화했다 (`docs/v1.5/case_async_fifo.md`). README에는 사용자가 분석·수정한 지점으로 쓴다.
 
 ---
 

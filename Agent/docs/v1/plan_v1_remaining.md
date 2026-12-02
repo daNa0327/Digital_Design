@@ -1,6 +1,6 @@
 # RVA v1 남은 트러블 처리 계획 (held-out 측정 이후)
 
-> 작성 2026-12-01. 근거: `docs/v1/trouble_shooting_report.md`(미해결 목록), `docs/fix_design_ps8.md`(삭제됨, 커밋 `bd83772`)(측정 기록).
+> 작성 2026-12-01. 근거: `docs/trouble_shooting_report.md`(미해결 목록), `docs/fix_design_ps8.md`(삭제됨, 커밋 `bd83772`)(측정 기록).
 > 최종 Agent는 커밋 `2ef455f`로 고정되어 있고 held-out 측정(uart1, i2c1)까지 끝났다. 이 문서는 **v1 안에서 처리할 것**과 **다음 버전으로 넘길 것**을 정한다.
 
 ## 1. 최종 측정 결과 요약 (수정 전 기준선 → 최종본 `2ef455f`)

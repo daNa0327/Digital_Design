@@ -1,7 +1,7 @@
 # Phase 8: 새 DUT로 일반화 확인, Debug Agent 개선, 실사용 진입점 (`run_agent`)
 
 > 기간 2026-11-25 ~ 12-02. Phase 8 완료 (v1의 마지막 Phase).
-> 세부 기록: 측정과 수정 설계 원문은 `docs/fix_design_ps8.md`였고 지금은 삭제됨 (커밋 `bd83772`에 남아 있음, 요약은 이 문서 2~4절). 문제 전체 목록과 처리 상태는 `docs/v1/trouble_shooting_report.md`, 남은 일은 `docs/v1/plan_v1_remaining.md`.
+> 세부 기록: 측정과 수정 설계 원문은 `docs/fix_design_ps8.md`였고 지금은 삭제됨 (커밋 `bd83772`에 남아 있음, 요약은 이 문서 2~4절). 문제 전체 목록과 처리 상태는 `docs/trouble_shooting_report.md`, 남은 일은 `docs/v1/plan_v1_remaining.md`.
 
 Phase 7의 Debug Agent는 sync_fifo 하나(17개 변형)에서만 측정했고, 그 세트를 보고 도구와 형식을 고쳤다. 그래서 일반 성능을 낙관할 수 있었다.
 Phase 8의 목적은 세 가지였다.
