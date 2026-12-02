@@ -378,12 +378,12 @@ def test_증거_도구를_안_쓰면_빈_목록(env):
 # F5: rerun_sim이 PASS하지 않은 수정안 id는 보고서에서 뺀다
 # ---------------------------------------------------------------------------------------------
 def test_strip_unverified_fixes는_PASS한_id만_남긴다():
-    """PASS(1)만 남고 FAIL(2), 안 돌린 3은 빠진다. 문자열 "1"도 같은 id로 본다."""
+    """PASS(1)만 남고 FAIL(2), 안 돌린 3은 빠진다. 문자열 "1"도 같은 id로 보고, 남는 id는 정수로 정리된다 (8-38)."""
     from core.debug_loop import strip_unverified_fixes
     ws = mk_ws(fake_sim())
     ws.sim_results = {1: {"status": "PASS"}, 2: {"status": "FAIL"}}
     rep, removed = strip_unverified_fixes({"fix_proposal_ids": [1, 2, 3, "1"], "summary": "s"}, ws)
-    assert rep["fix_proposal_ids"] == [1, "1"] and removed == [2, 3] and rep["summary"] == "s"
+    assert rep["fix_proposal_ids"] == [1] and removed == [2, 3] and rep["summary"] == "s"
 
 
 def test_rerun_sim_도구가_없으면_수정안을_건드리지_않는다():

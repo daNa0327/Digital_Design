@@ -244,7 +244,8 @@ def _tool_doc(specs: list[dict[str, Any]]) -> str:
 
 
 _SIM_RULE = """
-7. After propose_fix, call rerun_sim with the proposal id to simulate the patched design with the original testbench. If it still FAILs, your root cause is probably wrong or incomplete: compare first_failures with the original failures and reconsider before reporting. List a proposal in fix_proposal_ids only if rerun_sim returned PASS."""
+7. After propose_fix, call rerun_sim with the proposal id to simulate the patched design with the original testbench. If it still FAILs, your root cause is probably wrong or incomplete: compare first_failures with the original failures and reconsider before reporting. List a proposal in fix_proposal_ids only if rerun_sim returned PASS.
+   If the fix needs edits in several places (e.g. declare a new signal, then use it), propose each edit with propose_fix and verify them TOGETHER with rerun_sim(proposal_ids=[...]); list all of those ids. If rerun_sim reports COMPILE_ERROR, read its errors: the patch is incomplete or wrong, not the root cause."""
 
 
 # F3a: 클럭 로직 유령 주장("DONE이 1주기뿐") 대응. 확인할 도구가 있을 때만 넣는다.

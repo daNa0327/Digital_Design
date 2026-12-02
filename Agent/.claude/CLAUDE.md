@@ -43,10 +43,10 @@ bugs/     sync_fifo/bugs.json, spi/bugs.json, uart/bugs.json, i2c/bugs.json (변
 docs/     trouble_shooting_report.md(문제 72건, 전 버전 공통)
 docs/v1/  NOTES_ps0.md ~ NOTES_ps8.md (Phase별 기록), plan_v1_remaining.md(v1 남은 일)
           (fix_design_ps8.md는 삭제, 커밋 bd83772에 남아 있음. 요약은 NOTES_ps8)
-docs/v1.5/ case_async_fifo.md(첫 적용 사례, 8-38 해결 방향), 이후 v1.5 문서
+docs/v1.5/ case_async_fifo.md(첫 적용 사례), NOTES_838.md(v1.5-1 여러 곳 수정 검증)
 tb_guide.md  run_agent용 TB 작성 규약 (프로젝트 루트)
 reports/  run_agent 리포트. reports/test/ = v1 평가 리포트 (평가 스크립트 기본 출력은 아직 reports/)
-tests/    pytest (전체 642개가 기대값)
+tests/    pytest (전체 655개가 기대값)
 runs/     실행 결과(results.json, work/ 등)
 ```
 
@@ -72,8 +72,8 @@ runs/     실행 결과(results.json, work/ 등)
 ### Debug Agent
 - 한 턴에 JSON 액션 하나. 도구: `read_rtl`, `search_rtl`, `get_log_snippet`, `read_tb`, `list_signals`, `read_vcd_signal`, `sample_signals`, `propose_fix`, `rerun_sim`. `max_steps` 기본 10 (F1, 2026-11-26: 형식 오류와 거부된 보고서는 단계로 세지 않고 케이스당 `max_free_turns`=3까지 허용. spi0·uart0·i2c0 기준선은 8단계, 형식 오류도 단계로 셈).
 - 결과 카테고리: `exact / near / wrong_line / wrong_file / not_rtl_bug / no_report`.
-- `rerun_sim`: 패치된 RTL 복사본 + 원본 사람 TB로 재시뮬레이션. 최대 3회, 제안별 캐시, **스텝을 소모**한다. `fix_proposal_ids`에는 rerun_sim이 PASS한 제안만 올리라는 프롬프트 규칙(rule 7)이 있다.
-- `check_fix`: 사후 검증. 주석 제거 + 공백 압축 후 골든과 같은지 비교. 느슨한 규칙(주장한 제안 중 하나라도 통과하면 pass).
+- `rerun_sim(proposal_ids=[...])`: 제안 여러 개를 같은 복사본에 함께 적용 + 원본 사람 TB로 재시뮬레이션 (v1.5, 8-38). 최대 3회, 조합별 캐시, **스텝을 소모**한다. COMPILE_ERROR면 컴파일러 에러(논리 이름)를 돌려준다. F5는 PASS한 조합 하나로 `fix_proposal_ids`를 맞춘다.
+- `check_fix`: 사후 검증. 보고서 id를 함께 적용(겹치면 v1처럼 하나씩), 주석 제거 + 공백 압축 후 골든과 같은지 비교.
 
 ### TB 규약 (Agent가 로그를 파싱한다)
 - `timescale` 지시문을 쓰지 않는다(xsim은 timescale이 있는 모듈과 없는 모듈이 섞이면 XSIM 43-4099 에러).
@@ -113,7 +113,7 @@ runs/     실행 결과(results.json, work/ 등)
 
 ### 다음 (순서)
 1. ~~async FIFO 적용 사례 (0-5)~~ ✅ 2026-12-02: Agent가 `fifo_ctrl.v:84` 지목(가설), 사용자가 직접 수정해 PASS (`docs/v1.5/case_async_fifo.md`).
-   → v1.5 첫 항목 **8-38**: `rerun_sim`이 제안 하나만 적용해 여러 곳 수정을 검증 못 함 → `proposal_ids` 조합 적용 (F5·리포트·`check_fix`·규칙 7 함께).
+   → ~~v1.5 첫 항목 8-38~~ ✅ 2026-12-02: `rerun_sim(proposal_ids)` 조합 적용 + COMPILE_ERROR 메시지 전달 + F5·`check_fix` 조합 기준 + 규칙 7. async 수정 전 RTL 3/3 검증됨, sync_fifo 회귀 v15a exact 15/17·still_fail 0 (`docs/v1.5/NOTES_838.md`). **평가 프롬프트와 `check_fix` 정의가 바뀌어 v1 측정과 같은 조건이 아니다.**
 2. UART 견고성 약점 수정 (8-11, 사용자) → TB에 글리치·1클럭 펄스 체크 추가 → 적용 사례.
 3. v1.5: 반복 측정으로 변동 크기 측정(8-29), Agent 근거와 도구 결과 자동 대조(8-37), LLM TB 분포(6-6), 큰 VCD(3-2).
 4. v2: SystemVerilog + UVM. SVA가 실패 시각·신호를 직접 주면 파형 도구 미사용 문제를 구조적으로 해결할 수 있는지 확인.
@@ -129,6 +129,6 @@ runs/     실행 결과(results.json, work/ 등)
 ---
 
 ## 8. 테스트
-- `pytest -q` 전체 642개가 기대값 (2026-12-02, `make_mutant_dut` 테스트 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
+- `pytest -q` 전체 655개가 기대값 (2026-12-02, 8-38 `tests/test_multi_fix.py` 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
 - Icarus가 없는 환경에서는 일부 테스트가 건너뛰거나 실패할 수 있다. 실패하면 환경 문제인지 코드 문제인지 구분해서 보고한다.
 - `sim` 패키지(`sim/runner.py`)가 없으면 `core/compile_gate.py` import가 실패한다. 프로젝트 루트에서 실행한다.

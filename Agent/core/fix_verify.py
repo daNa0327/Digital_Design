@@ -4,7 +4,7 @@
 
 - `make_sim_fn`: 수정안을 적용한 RTL({논리 이름: 텍스트})을 파일로 쓰고 Runner로 시뮬레이션하는 함수를 만든다.
   Agent의 `rerun_sim` 도구와 평가 하네스의 사후 검증이 같은 함수를 쓴다 (TB는 항상 원본 사람 TB).
-- `check_fix`: 보고서가 지목한 수정안(fix_proposal_ids)을 버그 있는 RTL에 적용해 시뮬레이션하고 분류한다.
+- `check_fix`: 보고서가 지목한 수정안(fix_proposal_ids)을 버그 있는 RTL에 함께 적용해 시뮬레이션하고 분류한다.
 
 분류 (`FixResult.category`, 위에서부터 처음 해당하는 것)
   no_fix        보고서가 없거나 fix_proposal_ids가 비어 있음 (또는 저장된 제안과 맞지 않음)
@@ -42,6 +42,8 @@ def sim_summary(j: Judged) -> dict[str, Any]:
            "checks_total": total, "mismatches": mm, "first_failures": first}
     if getattr(j, "warnings", None):
         out["warnings"] = list(j.warnings)
+    if getattr(j, "errors", None):               # 8-38: COMPILE_ERROR면 무엇이 틀렸는지 (예: 선언 안 된 신호)
+        out["errors"] = list(j.errors)
     return out
 
 
@@ -84,32 +86,51 @@ class FixResult:
         return {"category": self.category, "claimed_ids": self.claimed_ids, "results": self.results}
 
 
+def _patch(rtl: dict[str, str], props: list[dict[str, Any]]) -> dict[str, str]:
+    for p in props:
+        rtl = apply_proposal(rtl, p["file"], p["find"], p["replace"])
+    return rtl
+
+
+def _check_group(g: list[int], by_id: dict, buggy_rtl: dict[str, str], golden_rtl: dict[str, str],
+                 sim: SimFn) -> dict[str, Any]:
+    p = by_id[g[0]]
+    r: dict[str, Any] = {"id": g[0], "file": p["file"], "line": p["line"]}
+    if len(g) > 1:
+        r["ids"] = list(g)
+    try:
+        patched = _patch(buggy_rtl, [by_id[i] for i in g])
+    except FixApplyError as e:
+        r.update(status="apply_error", error=str(e))
+        return r
+    try:
+        s = sim(patched)
+    except Exception as e:                         # 시뮬레이터 실행 실패는 케이스를 죽이지 않고 unverified로 남긴다
+        r.update(status="sim_error", error=f"{type(e).__name__}: {e}")
+        return r
+    r.update(status=s["status"], n_check_fails=s["n_check_fails"], equals_golden=equals_golden(patched, golden_rtl))
+    return r
+
+
 def check_fix(report: dict[str, Any] | None, proposals: list[dict[str, Any]], buggy_rtl: dict[str, str],
               golden_rtl: dict[str, str], sim: SimFn) -> FixResult:
-    """보고서가 지목한 수정안을 각각 버그 있는 RTL에 적용해 시뮬레이션하고 분류한다."""
+    """보고서가 지목한 수정안을 버그 있는 RTL에 적용해 시뮬레이션하고 분류한다.
+
+    8-38 (정의 변경): id가 여럿이면 **함께** 적용해 한 번 시뮬레이션한다 (여러 곳 수정). 겹쳐서 함께 적용할 수 없을 때만
+    v1처럼 하나씩 적용하고 "하나라도 PASS면 pass"로 판정한다 (대안을 나열한 옛 보고서).
+    """
     ids = [i for i in (report or {}).get("fix_proposal_ids", []) if isinstance(i, int)]
     by_id = {p["id"]: p for p in proposals}
     ids = [i for i in dict.fromkeys(ids) if i in by_id]
     if not ids:
         return FixResult("no_fix")
-    results: list[dict[str, Any]] = []
-    for i in ids:
-        p = by_id[i]
-        r: dict[str, Any] = {"id": i, "file": p["file"], "line": p["line"]}
+    groups = [sorted(ids)]                         # 8-38: 보고서 id는 하나의 수정(조합)으로 함께 적용한다
+    if len(ids) > 1:
         try:
-            patched = apply_proposal(buggy_rtl, p["file"], p["find"], p["replace"])
-        except FixApplyError as e:
-            r.update(status="apply_error", error=str(e))
-            results.append(r)
-            continue
-        try:
-            s = sim(patched)
-        except Exception as e:                         # 시뮬레이터 실행 실패는 케이스를 죽이지 않고 unverified로 남긴다
-            r.update(status="sim_error", error=f"{type(e).__name__}: {e}")
-            results.append(r)
-            continue
-        r.update(status=s["status"], n_check_fails=s["n_check_fails"], equals_golden=equals_golden(patched, golden_rtl))
-        results.append(r)
+            _patch(buggy_rtl, [by_id[i] for i in ids])
+        except FixApplyError:                       # 겹쳐서 함께 적용할 수 없으면 옛 보고서처럼 대안 나열로 보고 하나씩
+            groups = [[i] for i in ids]
+    results = [_check_group(g, by_id, buggy_rtl, golden_rtl, sim) for g in groups]
     passed = [r for r in results if r["status"] == "PASS"]
     if any(r["equals_golden"] for r in passed):
         cat = "fixed_golden"

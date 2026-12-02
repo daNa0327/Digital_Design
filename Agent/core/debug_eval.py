@@ -319,7 +319,8 @@ def run_debug_eval(bugs: list[Bug], golden_rtl_dir: str | Path, tb_path: str | P
                           for p in sorted(golden_dir.glob("*.v"))}
             fx = check_fix(run.report, run.proposals, ws.rtl, golden_rtl,
                            make_sim_fn(runner, [tb_path], tb_top, root / bug.id / "verify")).to_dict()
-            fx["agent_sims"] = {str(i): r.get("status") for i, r in ws.sim_results.items()}
+            fx["agent_sims"] = {"+".join(map(str, k if isinstance(k, tuple) else (k,))): r.get("status")
+                                for k, r in ws.sim_results.items()}
             case.fix = fx
             say(f"  수정안: {fx['category']}")
         if run.status in ("quota", "budget", "llm_error"):

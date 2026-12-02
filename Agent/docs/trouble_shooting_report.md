@@ -26,8 +26,8 @@
 | 5 | RTL Analyzer | 3 | 2 | 1 | 0 | 0 |
 | 6 | TB Generator·Compile Gate | 6 | 5 | 1 | 0 | 0 |
 | 7 | Debug Agent Loop | 13 | 10 | 2 | 1 | 0 |
-| 8 | 새 DUT(SPI·UART·I2C)와 Agent 개선, 적용 사례 | 30 | 20 | 8 | 1 | 1 |
-| **합계** | | **72** | **56** | **13** | **2** | **1** |
+| 8 | 새 DUT(SPI·UART·I2C)와 Agent 개선, 적용 사례 | 30 | 21 | 8 | 0 | 1 |
+| **합계** | | **72** | **57** | **13** | **1** | **1** |
 
 가장 큰 흐름은 세 가지다.
 1. **"Icarus 통과 ≠ xsim 통과"** 가 Phase 4, 8에서 반복해서 드러났다 (timescale, watchdog, fork 실행 순서). 최종 판정은 항상 xsim으로 한다.
@@ -165,7 +165,7 @@
 | 8-34 | 규칙 8이 확인 도구가 없는 모드에서도 없는 도구 이름을 프롬프트에 넣음 (F3 구현 중) | 조건 없는 규칙 문구 | 있는 도구만 언급, 없으면 규칙 생략 | 테스트로 고정 | ✅ |
 | 8-36 | 실사용 진입점이 없음 (평가 스크립트만 있음) | Phase 8-3 미구현 | `core/agent_run.py` + `scripts/run_agent.py` + `run_agent.bat`: 입력 검사 → xsim → (FAIL이면) Debug Agent → 등급 리포트. 전송 실패 재시도, 가설 재실행, LLM 설정 없음·TIMEOUT·컴파일 오류 안내 | 가짜 LLM·시뮬레이터 테스트 14개, 실제 xsim으로 SPI 골든 PASS 리포트 확인. 실제 LLM으로 SPI B15(검증됨), B09(가설 → 재실행 "다른 위치") 확인. `run_agent.bat` 더블클릭 경로와 SPI 외 DUT는 실제 LLM 미확인 | ⚠️ |
 | 8-37 | 리포트가 Agent가 쓴 근거를 "도구로 확인한 것"으로 표시 | B09 실제 실행: 근거에 "step 8 재시뮬레이션 PASS"가 있었지만 실제 결과는 FAIL(불일치 81). LLM이 쓴 근거 문장을 검사 없이 출력 | 제목을 "Agent가 쓴 설명, 도구 결과와 대조하지 않음"으로 변경, 빠진 수정안 문구도 "PASS 미확인(FAIL 또는 미실행)"으로 정확하게 | 근거 문장과 실제 도구 결과의 자동 대조는 하지 않음 (v1.5 후보) | ⚠️ |
-| 8-38 | **`rerun_sim`이 수정안을 하나씩만 적용해서 여러 곳을 고쳐야 하는 수정은 검증할 수 없음** (async FIFO 적용 사례) | Agent가 맞는 수정을 두 조각으로 냄: 제안 1(49행 근처 `rd_ptr_next`·`rd_gray_next` 선언), 제안 2(84행 비교식). `rerun_sim`은 제안 하나만 적용해 제안 2만으로는 COMPILE_ERROR → PASS한 제안이 없어 F5가 수정안을 모두 빼고 등급은 가설. 리포트에는 `location` 형식상 84행 하나만 나옴. 평가 세트 변형은 거의 한 줄 치환이라 지금까지 드러나지 않음 | v1.5에서 `rerun_sim`이 제안 여러 개를 함께 적용하게 한다 (조합 캐시, F5는 PASS한 조합 기준, 리포트에 조합 diff, 규칙 7에 "여러 곳이면 함께 rerun_sim", `check_fix`도 조합 적용) | 미구현. 원인 위치(84행)는 맞았고 사용자가 리포트를 보고 직접 수정해 PASS | ❌ |
+| 8-38 | **`rerun_sim`이 수정안을 하나씩만 적용해서 여러 곳을 고쳐야 하는 수정은 검증할 수 없음** (async FIFO 적용 사례) | Agent가 맞는 수정을 두 조각으로 냄: 제안 1(49행 근처 `rd_ptr_next`·`rd_gray_next` 선언), 제안 2(84행 비교식). `rerun_sim`은 제안 하나만 적용해 제안 2만으로는 COMPILE_ERROR → PASS한 제안이 없어 F5가 수정안을 모두 빼고 등급은 가설. 리포트에는 `location` 형식상 84행 하나만 나옴. 평가 세트 변형은 거의 한 줄 치환이라 지금까지 드러나지 않음 | v1.5에서 `rerun_sim`이 제안 여러 개를 함께 적용하게 한다 (조합 캐시, F5는 PASS한 조합 기준, 리포트에 조합 diff, 규칙 7에 "여러 곳이면 함께 rerun_sim", `check_fix`도 조합 적용) | v1.5에서 구현 (`docs/v1.5/NOTES_838.md`): 조합 적용 + COMPILE_ERROR 메시지 전달(원인 하나 더 발견) + F5·`check_fix` 조합 기준 + 규칙 7. 수정 전 async FIFO 3/3 검증됨, sync_fifo 회귀 exact 15/17·still_fail 0. 에러 메시지·F5 채우기 경로는 실제 실행에서 아직 안 쓰임 | ✅ |
 | 8-35 | **xsim이 `[TB] PASS`·`$finish` 뒤 종료 중 크래시하면 FAIL로 판정** (`EXCEPTION_ACCESS_VIOLATION`, `hs_err_pid*.log`, `runs/`에서 3회) | `analyze`가 0이 아닌 종료 코드를 그대로 FAIL로 처리 | `analyze`는 사실대로 두고, 실행기(`xsim_runner`)가 `crashed_after_pass`면 새 폴더에서 1회 재실행. 재실행 PASS면 그 결과, 두 번 다 같은 크래시면 로그 근거로 PASS + 경고, 진짜 FAIL이면 그 결과 | 실제 크래시 로그로 판별 확인, 재실행 경로 테스트. rerun_sim·사후 검증·run_agent 모두 이 실행기를 씀 | ✅ |
 
 ---
@@ -213,7 +213,7 @@ held-out 측정은 2026-12-01에 끝났다. 8-26은 감사로 원인을 판정�
 | 3-2 | 큰 VCD 파싱 부하 | v1.5 | 첫 실패 신호만 적재하는 필터 |
 | 7-13, 8-21 | Agent가 파형 도구를 직접 안 씀 | v2 | v1은 첫 메시지 파형(F2b)으로 대체. v2의 SVA assertion이 실패 시각·신호를 직접 주면 구조적으로 해결 가능 |
 | 5-3 | RTL Analyzer 미지원 문법 | v2 | SystemVerilog 전환 때 파서 재선정. v1은 경고로 "모름" 표시 |
-| 8-38 | `rerun_sim`이 수정안을 하나씩만 적용 (여러 곳 수정은 검증 불가) | **v1.5 첫 항목** | `rerun_sim(proposal_ids=[...])`로 조합 적용, F5·리포트·`check_fix`·규칙 7을 조합 기준으로 (`docs/v1.5/case_async_fifo.md` 4절) |
+| 8-38 | `rerun_sim`이 수정안을 하나씩만 적용 (여러 곳 수정은 검증 불가) | ✅ v1.5 첫 항목 완료 | `rerun_sim(proposal_ids=[...])`로 조합 적용, F5·리포트·`check_fix`·규칙 7을 조합 기준으로 (`docs/v1.5/NOTES_838.md`) |
 
 ### E. Agent v1 완성 후 적용 사례
 

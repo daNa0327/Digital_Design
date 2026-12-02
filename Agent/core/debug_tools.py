@@ -149,7 +149,7 @@ class DebugWorkspace:
     # 7-5: 수정안을 적용한 RTL({논리 이름: 텍스트})을 원본 TB로 시뮬레이션하는 함수. None이면 rerun_sim 도구가 없다.
     sim: Callable[[dict[str, str]], dict[str, Any]] | None = None
     sim_runs: int = 0
-    sim_results: dict[int, dict[str, Any]] = field(default_factory=dict)   # 제안 id -> 시뮬레이션 결과
+    sim_results: dict[tuple[int, ...], dict[str, Any]] = field(default_factory=dict)   # 정렬한 제안 id 조합 -> 시뮬레이션 결과
 
     def __post_init__(self) -> None:
         self.rtl = {k: _norm(v) for k, v in self.rtl.items()}
@@ -282,21 +282,46 @@ class DebugWorkspace:
         self.proposals.append(p)
         return {"proposal_id": p.id, "line": line, "diff": diff}
 
-    # ---- 수정안 재시뮬레이션 (7-5)
-    def rerun_sim(self, proposal_id: int) -> dict[str, Any]:
-        """저장된 수정안을 원본 RTL 복사본에 적용하고 원본 TB로 시뮬레이션한다. 같은 제안은 다시 돌리지 않는다."""
-        p = next((x for x in self.proposals if x.id == proposal_id), None)
-        if p is None:
-            return {"error": f"제안 {proposal_id}이 없음. propose_fix로 먼저 저장하라.",
-                    "available": [x.id for x in self.proposals]}
-        if p.id in self.sim_results:
-            return {**self.sim_results[p.id], "cached": True}
+    # ---- 수정안 재시뮬레이션 (7-5, 8-38 조합)
+    def rerun_sim(self, proposal_id: int | None = None, proposal_ids: list[int] | None = None) -> dict[str, Any]:
+        """저장된 수정안들을 원본 RTL 복사본에 id 순서대로 함께 적용하고 원본 TB로 시뮬레이션한다.
+
+        8-38: 선언 추가 + 사용처 변경처럼 여러 곳을 같이 고쳐야 하는 수정은 하나씩 적용하면 COMPILE_ERROR가 난다.
+        그래서 id 여러 개를 받는다. 같은 조합은 다시 돌리지 않는다 (캐시 키 = 정렬한 id 튜플).
+        """
+        if isinstance(proposal_ids, (int, str)):  # LLM이 리스트 대신 숫자 하나를 줄 때
+            proposal_ids = [proposal_ids]
+        raw = ([proposal_id] if proposal_id is not None else []) + list(proposal_ids or [])
+        try:
+            ids = tuple(sorted({int(x) for x in raw}))
+        except (TypeError, ValueError):
+            return {"error": f"proposal_ids는 정수 리스트여야 함: {raw}"}
+        if not ids:
+            return {"error": "proposal_id 또는 proposal_ids가 필요함", "available": [x.id for x in self.proposals]}
+        by_id = {x.id: x for x in self.proposals}
+        missing = [i for i in ids if i not in by_id]
+        if missing:
+            return {"error": f"제안 {missing}이 없음. propose_fix로 먼저 저장하라.", "available": sorted(by_id)}
+        if ids in self.sim_results:
+            return {**self.sim_results[ids], "cached": True}
         if self.sim_runs >= MAX_SIM_RUNS:
             return {"error": f"rerun_sim은 한 번의 분석에서 최대 {MAX_SIM_RUNS}번이다. 지금까지의 결과로 결론을 내려라."}
-        patched = apply_proposal(self.rtl, p.file, p.find, p.replace)
+        patched = self.rtl
+        for i in ids:
+            p = by_id[i]
+            try:
+                patched = apply_proposal(patched, p.file, p.find, p.replace)
+            except FixApplyError as e:          # 앞 제안이 이 제안의 find를 바꿨다 (겹치는 패치). 실행 횟수는 쓰지 않는다
+                return {"error": f"제안 {i}을 앞 제안 {[x for x in ids if x < i]} 적용 뒤에 적용할 수 없음 ({e}). "
+                                 "겹치는 수정은 하나의 propose_fix로 합쳐라."}
         self.sim_runs += 1
-        res = {"proposal_id": p.id, **self.sim(patched)}
-        self.sim_results[p.id] = res
+        res: dict[str, Any] = {"proposal_ids": list(ids), **self.sim(patched)}
+        if len(ids) == 1:
+            res["proposal_id"] = ids[0]
+        if res.get("errors"):                   # 컴파일러 메시지의 실제 경로(정답 단서 가능)를 논리 이름으로
+            pm = {PurePosixPath(k).name: k for k in (*self.rtl, *self.tb)}
+            res["errors"] = [sanitize_log(e, pm) for e in res["errors"]]
+        self.sim_results[ids] = res
         return res
 
 
@@ -397,10 +422,13 @@ _DEBUG_SPECS: list[dict[str, Any]] = [
 
 _SIM_SPEC: dict[str, Any] = {
     "name": "rerun_sim",
-    "description": "저장한 수정안(proposal_id)을 원본 RTL의 복사본에 적용하고 **원본 TB로** 다시 시뮬레이션한다 (TB는 바뀌지 않는다). "
-                   "PASS/FAIL, 불일치 수, 처음 실패한 검사를 돌려준다. 한 번의 분석에서 최대 3번이고 한 번이 한 단계를 쓴다. "
-                   "수정안이 맞는지 보고하기 전에 확인하는 데 쓴다.",
-    "input_schema": {"type": "object", "required": ["proposal_id"], "properties": {"proposal_id": {"type": "integer"}}},
+    "description": "저장한 수정안을 원본 RTL의 복사본에 적용하고 **원본 TB로** 다시 시뮬레이션한다 (TB는 바뀌지 않는다). "
+                   "수정이 여러 곳(예: 선언 추가 + 사용처 변경)이면 proposal_ids에 id를 모두 넣어 **함께** 적용한다. "
+                   "PASS/FAIL, 불일치 수, 처음 실패한 검사, COMPILE_ERROR면 컴파일러 에러(errors)를 돌려준다. "
+                   "한 번의 분석에서 최대 3번이고 한 번이 한 단계를 쓴다. 수정안이 맞는지 보고하기 전에 확인하는 데 쓴다.",
+    "input_schema": {"type": "object", "properties": {
+        "proposal_ids": {"type": "array", "items": {"type": "integer"}},
+        "proposal_id": {"type": "integer"}}},
 }
 
 

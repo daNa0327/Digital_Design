@@ -38,6 +38,7 @@ class Judged:
     workdir: str
     vcd_path: str | None = None
     warnings: list[str] = field(default_factory=list)   # 8-35 재실행 같은 판정 보정 기록
+    errors: list[str] = field(default_factory=list)     # 8-38 COMPILE/ELAB_ERROR일 때 컴파일러 에러 메시지 (최대 3개)
 
 
 Runner = Callable[[list, str, str], Judged]
@@ -184,6 +185,15 @@ def evaluate(bugs: list[Bug], golden_rtl_dir: str | Path, tb_path: str | Path, t
     return report
 
 
+MAX_ERRORS = 3
+
+
+def format_error(e) -> str:
+    """ErrorItem 한 건을 한 줄로 (Agent가 읽는다. 경로는 호출한 쪽에서 논리 이름으로 바꾼다)."""
+    where = f" [{e.file}:{e.line}]" if e.file else ""
+    return f"{e.stage} {e.code or ''}: {e.message}{where}".replace(" :", ":")[:300]
+
+
 def xsim_runner() -> Runner:
     """실제 Vivado(XsimSim + analyze)로 실행하는 Runner. Vivado가 필요하다."""
     from core.analyzer import analyze
@@ -198,7 +208,10 @@ def xsim_runner() -> Runner:
 
         rr, res, warnings = judge_with_crash_retry(once, workdir)
         xs = next((s.stdout for s in rr.steps if s.name == "xsim"), "")
+        errs = []
+        if res.status in ("COMPILE_ERROR", "ELAB_ERROR"):
+            errs = [format_error(e) for e in res.errors if e.stage == res.failed_stage][:MAX_ERRORS]
         return Judged(res.status, res.tb_verdict, xs, rr.total_duration_s,
-                      str(res.workdir), res.vcd_path, warnings)
+                      str(res.workdir), res.vcd_path, warnings, errs)
 
     return run

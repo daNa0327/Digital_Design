@@ -6,7 +6,7 @@ Verilog RTL과 사람이 쓴 self-checking Testbench를 넣으면 **시뮬레이
 시뮬레이터는 **Vivado 2024.2 (xsim)** 를 사용하며, 이후 SystemVerilog / UVM 확장을 고려해 시뮬레이터 부분을 어댑터로 분리했습니다. LLM은 무료 등급 Gemini를 쓰고, 컴파일·시뮬레이션·판정은 LLM 없이 결정적으로 동작합니다.
 
 > 상태 표기: ✅ 구현·검증 완료 · 🚧 진행 중 · 📝 예정
-> **현재: RVA v1 (Phase 0~8) 완료**, 첫 적용 사례(async FIFO) 완료. 다음은 v1.5입니다.
+> **현재: RVA v1 (Phase 0~8) 완료**, 첫 적용 사례(async FIFO) 완료, v1.5 첫 항목(여러 곳 수정 검증, 8-38) 완료.
 
 ## 📊 Verification Result (v1, 요약)
 
@@ -35,13 +35,13 @@ Verilog RTL과 사람이 쓴 self-checking Testbench를 넣으면 **시뮬레이
 - Agent는 파형 도구를 스스로 거의 쓰지 않습니다. 첫 메시지에 실패 신호 파형을 넣어 보완했습니다.
 - UART RTL에는 견고성 약점(start 비트 재확인, `rx` 동기화기, 1클럭 `tx_start`)이 있습니다. 기능은 TB 조건에서 정상이고, v1에서는 측정 기준을 지키려고 고치지 않았습니다.
 
-자세한 기록: `docs/v1/NOTES_ps8.md`(측정과 수정 설계 포함), 문제 72건의 원인과 처리 `docs/trouble_shooting_report.md`, 적용 사례 `docs/v1.5/case_async_fifo.md`.
+자세한 기록: `docs/v1/NOTES_ps8.md`(측정과 수정 설계 포함), 문제 72건의 원인과 처리 `docs/trouble_shooting_report.md`, 적용 사례 `docs/v1.5/case_async_fifo.md`, v1.5 기록 `docs/v1.5/NOTES_838.md`.
 
 ## 🔍 직접 분석하고 해결한 문제 (예)
 
 | 문제 | 원인 | 해결 |
 |---|---|---|
-| **async FIFO 언더플로 (적용 사례)**: 마지막 데이터를 읽은 뒤 한 번 더 읽힘 | `empty`만 증가 전 읽기 포인터로 비교 (`full`은 다음 포인터) | Phase 0에 수동 분석으로 의심 → v1 완성 후 `run_agent`가 `fifo_ctrl.v:84` 지목 → 직접 `rd_gray_next`로 비교하도록 수정해 PASS. Agent가 "검증됨"까지 못 간 이유(재시뮬레이션이 수정 조각을 하나씩만 적용)를 분석해 v1.5 첫 과제로 정함 |
+| **async FIFO 언더플로 (적용 사례)**: 마지막 데이터를 읽은 뒤 한 번 더 읽힘 | `empty`만 증가 전 읽기 포인터로 비교 (`full`은 다음 포인터) | Phase 0에 수동 분석으로 의심 → v1 완성 후 `run_agent`가 `fifo_ctrl.v:84` 지목 → 직접 `rd_gray_next`로 비교하도록 수정해 PASS. Agent가 "검증됨"까지 못 간 이유(재시뮬레이션이 수정 조각을 하나씩만 적용)를 분석해 v1.5에서 고침: 재시뮬레이션이 수정 조각을 함께 적용하고 컴파일 에러 메시지를 Agent에게 전달 → 수정 전 RTL로 다시 돌려 3/3 "검증됨" (회귀 sync_fifo exact 15/17 유지) |
 | SPI RTL에서 start가 `spi_clk` High일 때 들어오면 첫 비트 소실 | `CS`는 조합으로 즉시 내려가고 TX는 negedge로 비트를 셈 (위상 경쟁) | `start_q <= start && (state == IDLE)`를 negedge에 래치. 단순 래치안은 DONE 중 start에서 실패함을 시나리오로 구분 |
 | UART TB가 Icarus는 PASS, xsim은 FAIL | 같은 시각 `fork` 분기의 실행 순서가 시뮬레이터마다 다름 | 시나리오 시점을 명확히 분리. Icarus 통과가 xsim 통과를 보장하지 않음 |
 | xsim이 `[TB] PASS` 뒤 종료 중 크래시해 PASS를 FAIL로 판정 | 종료 코드만 보고 판정 | 크래시 패턴을 판별해 1회 재실행, 반복되면 PASS + 경고 |
@@ -135,7 +135,7 @@ Agent/
 ├── dut/{sync_fifo,spi,uart,i2c}/   # rtl/, tb/, spec.md
 ├── bugs/{sync_fifo,spi,uart,i2c}/bugs.json
 ├── reports/                    # run_agent 리포트, test/ = v1 평가 리포트
-├── docs/                       # trouble_shooting_report, v1/ (NOTES_ps0 ~ NOTES_ps8, plan_v1_remaining), v1.5/ (case_async_fifo)
+├── docs/                       # trouble_shooting_report, v1/ (NOTES_ps0 ~ NOTES_ps8, plan_v1_remaining), v1.5/ (case_async_fifo, NOTES_838)
 ├── tb_guide.md                 # run_agent용 TB 작성 규약
 ├── tests/                      # pytest 642개, data/ (실제 xsim 로그·VCD)
 ├── Manual_test/                # Phase 0 수동 실행 (async FIFO)
@@ -329,7 +329,7 @@ python -m scripts.show_rtl dut/spi/rtl
 | 7 | Debug Agent Loop: 도구, 대화 규약, 루프, 평가 하니스, 수정안 검증 (`docs/v1/NOTES_ps7.md`) | ✅ |
 | 8 | SPI·UART·I2C로 일반화 확인, Agent 수정 F1~F5, held-out 측정, 실사용 진입점 `run_agent` (`docs/v1/NOTES_ps8.md`) | ✅ |
 
-**v1 이후:** async FIFO 적용 사례 완료 (`docs/v1.5/case_async_fifo.md`). 다음은 v1.5 첫 항목인 `rerun_sim` 다중 수정안 적용(8-38)과 UART 견고성 약점 수정.
+**v1 이후:** async FIFO 적용 사례 완료 (`docs/v1.5/case_async_fifo.md`). v1.5 첫 항목 `rerun_sim` 다중 수정안 적용(8-38) 완료 (`docs/v1.5/NOTES_838.md`, 3회·한 사례라 근거는 약함). 다음은 UART 견고성 약점 수정.
 
 ### 버전 로드맵
 

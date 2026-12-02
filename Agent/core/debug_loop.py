@@ -136,24 +136,30 @@ def semantic_problems(report: dict[str, Any], ws: DebugWorkspace, tool_steps: se
 
 
 def strip_unverified_fixes(report: dict[str, Any], ws: DebugWorkspace) -> tuple[dict[str, Any], list[Any]]:
-    """F5: fix_proposal_ids에서 rerun_sim이 PASS하지 않은(또는 돌리지 않은) id를 뺀다.
+    """F5: fix_proposal_ids를 rerun_sim이 PASS한 제안 조합 하나로 맞춘다.
 
     프롬프트 규칙 7("PASS한 제안만 올려라")을 LLM이 어기는 경우가 spi1에서 4/30이었다. 보고서를 거부하면 턴을 더 쓰므로
     위치 판단은 살리고 검증되지 않은 수정안만 뺀다. rerun_sim 도구가 없는 모드(ws.sim None)에서는 확인할 수단이 없어 그대로 둔다.
+
+    8-38: PASS는 조합 단위다. 보고서 id와 가장 많이 겹치는 PASS 조합(같으면 작은 조합)을 고르고, 보고서는 그 조합 전체가 된다.
+    보고서가 조합의 일부만 적었으면(async FIFO에서 84행 제안만 적은 경우) 나머지 id를 채운다. 조합 밖의 id는 뺀다 (돌려주는 값).
     """
     ids = report.get("fix_proposal_ids") or []
     if ws.sim is None or not ids:
         return report, []
-    passed = {pid for pid, res in ws.sim_results.items() if res.get("status") == "PASS"}
-
-    def ok(i: Any) -> bool:
+    def as_int(i: Any) -> int | None:
         try:
-            return int(i) in passed
+            return int(i)
         except (TypeError, ValueError):
-            return False
+            return None
 
-    kept = [i for i in ids if ok(i)]
-    return {**report, "fix_proposal_ids": kept}, [i for i in ids if not ok(i)]
+    claimed = {as_int(i) for i in ids} - {None}
+    combos = [set(k if isinstance(k, tuple) else (k,)) for k, res in ws.sim_results.items() if res.get("status") == "PASS"]
+    hits = [c for c in combos if c & claimed]
+    best = max(hits, key=lambda c: (len(c & claimed), -len(c))) if hits else set()
+    kept = sorted(best)
+    removed = [i for i in ids if as_int(i) not in best]
+    return {**report, "fix_proposal_ids": kept}, removed
 
 
 def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 10,
