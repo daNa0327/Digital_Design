@@ -276,7 +276,7 @@ def render_report(r: AgentResult) -> str:
                 f"- 위치: `{loc.get('file')}:{loc.get('line')}`" if loc else "- 위치: 없음",
                 f"- 요약: {rep.get('summary')}", f"- 원인: {rep.get('root_cause')}", ""]
         if rep.get("evidence"):
-            out += ["근거 (Agent가 도구로 확인한 것):"] + \
+            out += ["근거 (Agent가 쓴 설명이다. 도구 결과와 대조하지 않았으니 실제 확인은 위 시뮬레이션 결과와 검증된 수정으로 한다):"] + \
                    [f"- step {e.get('step')}: {e.get('observation')}" for e in rep["evidence"]] + [""]
         fr = r.runs[r.final_run]
         ids = set(rep.get("fix_proposal_ids") or [])
@@ -286,7 +286,7 @@ def render_report(r: AgentResult) -> str:
             for p in fixes:
                 out += [f"`{p.get('file')}` {p.get('line')}행 — {p.get('rationale', '')}", "", "```diff", p.get("diff", "").rstrip(), "```", ""]
         elif fr.get("stripped_fix_ids"):
-            out += [f"참고: Agent가 수정안 {fr['stripped_fix_ids']}을 제시했지만 TB를 통과하지 못해 리포트에서 뺐다.", ""]
+            out += [f"참고: Agent가 수정안 {fr['stripped_fix_ids']}을 제시했지만 재시뮬레이션 PASS가 확인되지 않아(FAIL 또는 미실행) 리포트에서 뺐다.", ""]
     if r.agreement is not None:
         out += [f"- 재실행 일치: {'같은 위치' if r.agreement else '다른 위치'}", ""]
     if r.notes:

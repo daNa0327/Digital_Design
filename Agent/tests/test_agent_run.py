@@ -178,3 +178,17 @@ def test_CLI_입력검사와_리포트_생성(dut, tmp_path, capsys):
                   client=LLMClient(FakeLLM([tool("read_rtl", file="rtl/a.v")] + FIX + [final(ids=[1])])))
     assert rc == 0 and (out / "result.json").is_file() and "검증됨" in (out / "report.md").read_text(encoding="utf-8")
     assert json.loads((out / "result.json").read_text(encoding="utf-8"))["tier"] == "verified"
+
+
+def test_make_mutant_dut는_변형_적용_폴더를_만들고_정답은_넣지_않는다(tmp_path):
+    """scripts.make_mutant_dut: rtl(변형 적용)/tb/spec.md를 만들고, 변형 설명은 폴더 어디에도 없다. run_agent 입력 검사를 통과한다."""
+    from scripts.make_mutant_dut import make_mutant_dut
+    out, bug, applied = make_mutant_dut("spi", "B15", tmp_path / "m")
+    assert (out / "rtl" / bug.file).read_text(encoding="utf-8").count(bug.replace) >= 1
+    assert sorted(p.name for p in (out / "tb").iterdir()) == ["tb_spi_sc.v"] and (out / "spec.md").is_file()
+    texts = [p.read_text(encoding="utf-8", errors="replace") for p in out.rglob("*") if p.is_file()]
+    assert not any(bug.description in t or bug.id in t for t in texts)
+    inp, problems, _ = collect_input(out)
+    assert inp and not problems and inp.dut_top == "spi_system"
+    with pytest.raises(ValueError):
+        make_mutant_dut("spi", "B9", tmp_path / "x")                     # B9는 없음 (B09만 있음)
