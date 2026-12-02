@@ -26,8 +26,8 @@
 | 5 | RTL Analyzer | 3 | 2 | 1 | 0 | 0 |
 | 6 | TB Generator·Compile Gate | 6 | 5 | 1 | 0 | 0 |
 | 7 | Debug Agent Loop | 13 | 10 | 2 | 1 | 0 |
-| 8 | 새 DUT(SPI·UART·I2C)와 Agent 개선 | 28 | 20 | 7 | 1 | 0 |
-| **합계** | | **70** | **55** | **12** | **2** | **1** |
+| 8 | 새 DUT(SPI·UART·I2C)와 Agent 개선 | 29 | 20 | 8 | 1 | 0 |
+| **합계** | | **71** | **55** | **13** | **2** | **1** |
 
 가장 큰 흐름은 세 가지다.
 1. **"Icarus 통과 ≠ xsim 통과"** 가 Phase 4, 8에서 반복해서 드러났다 (timescale, watchdog, fork 실행 순서). 최종 판정은 항상 xsim으로 한다.
@@ -163,7 +163,8 @@
 | 8-32 | F3가 유령 주장을 막지 못함 (spi3: 3건) | F3b 게이트가 FAIL한 rerun_sim도 "확인함"으로 인정 (설계 구멍) | **F3c**: 재시뮬레이션이 모두 FAIL이면 1회 거부, PASS한 rerun만 확인으로 인정 | spi4: exact 18 (기준 21 ❌), 유령 주장 1, F3c 발동 0회, F3b 거부가 정답 1건(B12)을 뒤집음. 대부분의 하락은 게이트와 무관한 변동. **채택하지 않음**, 코드는 `exp/f3c` 브랜치에 보존 | ⚠️ |
 | 8-33 | 이스케이프된 JSON을 단순 문자열 치환으로 풀면 `\n`이 깨짐 (F4 구현 중) | 치환 방식 | JSON 문자열 디코딩으로 한 겹 벗김 | 테스트로 고정 | ✅ |
 | 8-34 | 규칙 8이 확인 도구가 없는 모드에서도 없는 도구 이름을 프롬프트에 넣음 (F3 구현 중) | 조건 없는 규칙 문구 | 있는 도구만 언급, 없으면 규칙 생략 | 테스트로 고정 | ✅ |
-| 8-36 | 실사용 진입점이 없음 (평가 스크립트만 있음) | Phase 8-3 미구현 | `core/agent_run.py` + `scripts/run_agent.py` + `run_agent.bat`: 입력 검사 → xsim → (FAIL이면) Debug Agent → 등급 리포트. 전송 실패 재시도, 가설 재실행, LLM 설정 없음·TIMEOUT·컴파일 오류 안내 | 가짜 LLM·시뮬레이터 테스트 13개, 실제 xsim으로 SPI 골든 PASS 리포트 확인. **실제 LLM으로 FAIL 케이스 확인은 아직** | ⚠️ |
+| 8-36 | 실사용 진입점이 없음 (평가 스크립트만 있음) | Phase 8-3 미구현 | `core/agent_run.py` + `scripts/run_agent.py` + `run_agent.bat`: 입력 검사 → xsim → (FAIL이면) Debug Agent → 등급 리포트. 전송 실패 재시도, 가설 재실행, LLM 설정 없음·TIMEOUT·컴파일 오류 안내 | 가짜 LLM·시뮬레이터 테스트 14개, 실제 xsim으로 SPI 골든 PASS 리포트 확인. 실제 LLM으로 SPI B15(검증됨), B09(가설 → 재실행 "다른 위치") 확인. `run_agent.bat` 더블클릭 경로와 SPI 외 DUT는 실제 LLM 미확인 | ⚠️ |
+| 8-37 | 리포트가 Agent가 쓴 근거를 "도구로 확인한 것"으로 표시 | B09 실제 실행: 근거에 "step 8 재시뮬레이션 PASS"가 있었지만 실제 결과는 FAIL(불일치 81). LLM이 쓴 근거 문장을 검사 없이 출력 | 제목을 "Agent가 쓴 설명, 도구 결과와 대조하지 않음"으로 변경, 빠진 수정안 문구도 "PASS 미확인(FAIL 또는 미실행)"으로 정확하게 | 근거 문장과 실제 도구 결과의 자동 대조는 하지 않음 (v1.5 후보) | ⚠️ |
 | 8-35 | **xsim이 `[TB] PASS`·`$finish` 뒤 종료 중 크래시하면 FAIL로 판정** (`EXCEPTION_ACCESS_VIOLATION`, `hs_err_pid*.log`, `runs/`에서 3회) | `analyze`가 0이 아닌 종료 코드를 그대로 FAIL로 처리 | `analyze`는 사실대로 두고, 실행기(`xsim_runner`)가 `crashed_after_pass`면 새 폴더에서 1회 재실행. 재실행 PASS면 그 결과, 두 번 다 같은 크래시면 로그 근거로 PASS + 경고, 진짜 FAIL이면 그 결과 | 실제 크래시 로그로 판별 확인, 재실행 경로 테스트. rerun_sim·사후 검증·run_agent 모두 이 실행기를 씀 | ✅ |
 
 ---

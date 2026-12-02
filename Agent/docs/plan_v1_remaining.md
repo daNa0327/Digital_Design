@@ -115,6 +115,6 @@ LLM 호출이 거의 필요 없는 작업이 대부분이다. 각 단계는 pyte
 | 2 | `core/agent_run.py`, `scripts/run_agent.py`, `run_agent.bat`: 입력 검사(2-4), TIMEOUT 경고(3-1), 등급 리포트, 전송 실패 재시도, 가설 재실행, 생성 TB 표시(6-6) | ✅ (가짜 LLM 테스트, 실제 xsim PASS 경로 확인) |
 | 2 | 8-28 보조 지표 `functional_located_rate` | ✅ |
 | 2 | 8-26 `docs/tb_guide.md` | ✅ |
-| 2 | **실제 LLM으로 `run_agent` FAIL 케이스 확인** (SPI 변형 1~2개) | ⏳ 다음 (LLM 호출 필요) |
+| 2 | 실제 LLM으로 `run_agent` FAIL 케이스 확인 (`scripts/make_mutant_dut.py`): SPI B15 → 검증됨, 골든과 같은 수정 (LLM 4회). B09 → 가설, 재실행 "다른 위치" 경고 (28회, 정답 위치는 두 번 다 못 짚음). 확인 중 리포트 결함 발견·수정: Agent 근거를 "도구로 확인한 것"으로 표시하고 있었음 (실제 FAIL인 재시뮬레이션을 PASS라고 쓴 근거가 그대로 나감, 8-37) | ✅ (케이스당 1회, 정확도 측정 아님) |
 | 3 | 8-11 UART RTL 결정 | ⏳ 사용자 |
 | 4~5 | NOTES_ps8·README, async FIFO 적용 사례 | ⏳ |
