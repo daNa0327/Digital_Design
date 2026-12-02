@@ -20,9 +20,9 @@
 - Windows + PowerShell, Python `.venv`
 - **Vivado 2024.2 xsim이 주 시뮬레이터**(xvlog → xelab → xsim, VCD). Icarus Verilog + GTKWave는 보조.
 - LLM: 무료 티어 Gemini(`llm/` 모듈, 캐시와 레이트리미터 포함). API 비용이 안 드는 쪽을 유지한다.
-- **샌드박스에는 Vivado가 없을 수 있다.** xsim 결과는 사용자 PC에서만 확정된다. Icarus 통과가 xsim 통과를 보장하지 않는다(실제로 변수 선언 순서, TB watchdog 시간에서 xsim 전용 문제가 나왔다).
+- **샌드박스에는 Vivado가 없을 수 있다.** xsim 결과는 사용자 PC에서만 확정된다. Icarus 통과가 xsim 통과를 보장하지 않는다(실제로 변수 선언 순서, TB watchdog 시간, 같은 시각 `fork` 실행 순서, 종료 중 크래시에서 xsim 전용 문제가 나왔다).
 
-## 3. 프로젝트 개요 (RVA v1)
+## 3. 프로젝트 개요 (RVA v1, 완료)
 
 Agent 버전 로드맵(확정): **v1** Verilog RTL 기능 검증 자동화 → v1.5 최적화 → **v2** SystemVerilog + UVM → v2.5 최적화 → v3 PPA(timing/power) 분석.
 
@@ -36,12 +36,13 @@ core/     models, 로그 파서, rtl_analyzer, vcd_reader/vcd_tools, bugs(변형
           debug_loop/debug_protocol/debug_tools/debug_eval, fix_verify, eval_report/eval_compare
 sim/      runner.py(run_tool, 타임아웃/프로세스 트리 종료), xsim 어댑터
 llm/      base, client, config, gemini, cache, limiter, fake
-scripts/  run_agent(실사용), run_eval, run_debug_eval, verify_fixes, run_dbg.ps1(측정 재시도), show_proposals, gen_tb, llm_ping,
+scripts/  run_agent(실사용), run_eval, run_debug_eval, verify_fixes, run_dbg.ps1(측정 재시도), make_mutant_dut(데모용 변형 DUT), show_proposals, gen_tb, llm_ping,
           compare_eval, make_baseline_report, make_rtl_summary, show_rtl
 dut/      sync_fifo/, spi/, uart/, i2c/ (각 rtl/, tb/, spec.md)
 bugs/     sync_fifo/bugs.json, spi/bugs.json, uart/bugs.json, i2c/bugs.json (변형 카탈로그)
-docs/     NOTES_p0.md ~ NOTES_ps8.md (Phase별 설계·결과 기록)
-tests/    pytest (전체 641개가 기대값)
+docs/     NOTES_p0.md ~ NOTES_ps8.md (Phase별 기록), fix_design_ps8.md(측정·수정 설계), trouble_shooting_report.md(문제 71건),
+          tb_guide.md(TB 작성 규약), plan_v1_remaining.md(v1 남은 일)
+tests/    pytest (전체 642개가 기대값)
 runs/     실행 결과(results.json, work/ 등)
 ```
 
@@ -53,7 +54,7 @@ runs/     실행 결과(results.json, work/ 등)
 | 5 | RTL Analyzer | ✅ |
 | 6 | TB Generator(LLM 첫 도입), Compile Gate, LLM TB 평가 | ✅ |
 | 7 | Debug Agent Loop, 7-5 수정안 검증(`rerun_sim`, `check_fix`) | ✅ |
-| 8 | 새 DUT로 일반화 확인(SPI → UART → I2C), Regression/Report, 통합 실행(`run_agent.py` + `run_agent.bat`) | 🚧 8-3 진행 중 (`run_agent` 구현, 실제 LLM 확인 전) |
+| 8 | 새 DUT로 일반화 확인(SPI → UART → I2C), Regression/Report, 통합 실행(`run_agent.py` + `run_agent.bat`) | ✅ (2026-12-02, v1 완료. 남은 것은 적용 사례) |
 
 ---
 
@@ -84,51 +85,33 @@ runs/     실행 결과(results.json, work/ 등)
 
 ---
 
-## 5. 측정된 결과 (sync_fifo 기준, 이전 세션)
+## 5. 측정된 결과 (v1 최종, 자세한 것은 `docs/NOTES_ps8.md`)
 
-- Agent 원인 위치 정확도 약 88%(sync_fifo).
-- 수정안 검증 v0d: golden 12개 중 pass 1 / fail 2 / no_fix 2. v0e: pass 2 / fail 0 / no_fix 3. 실행 간 분산이 실제로 크다.
-- 증거 도구(`get_log_snippet`, `read_tb`, `read_vcd_signal`, `sample_signals`) 사용: v0e 17건 중 0건. Agent가 RTL만 읽고 판단한다.
-- 유령 수정(phantom fix) 사례: `count <= count;`. 클럭 로직 오해(비할당이 값을 유지하고, NBA는 에지 이전 값을 읽는다는 개념)에서 나온 것.
-- B13은 `max_steps`(8)에 걸려 놓침. `rerun_sim`이 스텝을 소모하기 때문.
+- **최종 Agent = 커밋 `2ef455f`** (F1+F2a+F2b+F3a/F3b+F4+F5, 2026-11-30 사용자 합의로 고정). F3c는 채택 안 함(`exp/f3c` 브랜치 `35f949b`).
+- 위치 exact, 기준선 → 최종: sync_fifo 15→15/17 (회귀), SPI 16→22/30 (개발 세트), UART 19→21/30, I2C 7→9/30 (held-out). still_fail 모든 세트 0.
+- 보고서 종류별 위치 정확도: 검증된 수정안(rerun PASS) 있음 dev 98%·UART 95%·I2C 100%, 검증 안 된 `rtl_bug` dev 59%·UART 13%·I2C 14%. → `run_agent` 리포트의 검증됨/가설/미확인 등급 근거.
+- **측정은 모두 1회 실행이고 실행 간 변동이 ±3케이스보다 크다** (같은 코드에서 spi3→spi4 13케이스 변화). held-out의 +2는 변동 범위 안이다. 작은 개선을 주장하지 않는다.
+- 남은 핵심 한계: 클럭 로직 유령 주장(레지스터가 값을 유지한다는 걸 놓친 타이밍 주장, 검증 안 된 보고서에만 나타남), Agent가 파형 도구를 직접 쓰지 않음(F2b 첫 메시지 파형으로 대체), I2C 같은 다중 모듈 프로토콜에서 낮은 정확도.
 
-> 알려진 문제와 이후 대응 계획은 `CLAUDE.local.md`와 `docs/NOTES_ps7.md`/`NOTES_ps8.md`를 본다.
+## 6. Phase 8 결과와 v1 이후 (가장 중요)
 
-## 6. Phase 8 현황 (가장 중요)
+### 확정된 사실
+- 평가 세트: sync_fifo(회귀), SPI(개발, 수정 근거), UART(held-out, 사용자 RTL 그대로), I2C(held-out, **RTL·TB·변형 모두 Claude 작성**이라 편향이 가장 큼). 사람 TB 기준선은 모두 xsim 30/30(sync_fifo 17/17), invalid 0. mutation score 100%는 TB를 변형 결과를 보고 보강한 뒤의 값이라 **낙관적**이다.
+- SPI 골든은 사용자 원본의 start 위상 버그를 고친 버전이다 (`Master_FSM`에서 `start_q <= start && (state == IDLE)`를 spi_clk negedge에 래치). `Slave.v`는 Claude가 TB 포트에 맞춰 썼고 사용자의 실제 Slave와 다를 수 있다.
+- **8-11 UART RTL 견고성 약점**(start 비트 재확인 없음, `rx` 2-FF 동기화기 없음, `tx_start`를 tick에서만 봄)은 **v1에서는 고치지 않고 한계로 기록한다** (2026-12-02 사용자 결정). 기능은 TB 조건에서 정상이다. 고치면 UART 골든·카탈로그·uart0/uart1 기준이 바뀐다. v1 이후 사용자가 직접 고치고 적용 사례로 쓴다.
+- 실사용 `run_agent`: 입력 검사 → xsim(종료 크래시면 1회 재실행) → FAIL이면 Agent → 등급 리포트(가설이면 1회 재실행해 위치 일치 표시). 실제 LLM 확인은 SPI B15(검증됨), B09(가설, 재실행 불일치) 각 1회뿐이다. `run_agent.bat` 더블클릭 경로와 SPI 외 DUT는 실제 LLM으로 확인하지 않았다.
+- 리포트의 Agent 근거는 LLM이 쓴 설명이고 도구 결과와 대조하지 않는다 (8-37: B09에서 실제 FAIL을 PASS라고 쓴 근거가 나왔다).
 
-### 8-1 SPI DUT
-- `dut/spi/rtl/`: clock_divider, Master_FSM, Master, Master_RX, Master_TX, **Slave**, Slave_RX, Slave_TX, **spi_system**(단일 top 래퍼). 포트: ck, reset, start, master_tx_data, slave_tx_data, master_rx_data, slave_rx_data, spi_clk, CS, MOSI, MISO, busy, done.
-- SPI mode 0, 8-bit, MSB first, 데이터 선로는 spi_clk 하강 에지에서만 바뀐다.
-- 사용자의 원본 RTL에서 발견된 **골든 버그**: CS가 start에서 조합으로 나오고 TX는 negedge로 세는 구조라 start 위상 경쟁이 있다. 수정(fix2): `Master_FSM`에서 `start_q <= start && (state == IDLE)`를 spi_clk negedge에서 래치. 래치만 하는 fix1은 DONE 중 start나 start 유지에서 실패한다.
-- `Slave.v`는 사용자가 올린 `SPI_Slave.v`가 낡은 복사본이라 **TB 포트를 보고 내가 새로 썼다.** 사용자의 실제 Slave와 다를 수 있다 → 확인 필요.
-- TB `dut/spi/tb/tb_spi_sc.v`(top `spi_sc_tb`): 골든 4094 체크, 0 불일치. spi_clk 첫 에지는 리셋 해제 후 490ns, 주기 1000ns.
-- 카탈로그: B01–B30 + 동등 E01, E02. 비동등 타입 수: pointer 8, guard 7, corner 6, reset 5, flag 4 (동등: corner 1, flag 1).
-- **xsim 결과(2026-11-25)**: 골든 PASS. 29 detected, 1 invalid(B03: `spi_clk` 고정 → TB watchdog 60ms가 xsim 제한 시간을 넘김), 2 equivalent_ok. 이후 watchdog을 3ms로 줄였고(골든은 약 0.89ms에 종료) 재실행에서 B03 detected → **30/30, invalid 0** (`runs/dut_spi_eval_20261125_221408`).
-- TB `check` 태스크의 이름 인자가 `[127:0]`(16자)이라 17자 이상 체크 이름이 앞에서 잘려 로그에 찍혔다(`usy_rise_timeout`, `change_at_rising` 등, 첫 실패 신호 기준 9/30건, B17/B28은 MOSI/MISO 구분 불가). Agent 입력 결함이라 spi0 전에 `[8*24-1:0]`로 고쳤다. 재실행에서 판정·시각은 그대로 30/30, 이름 정상 (`runs/dut_spi_eval_20261125_222936`, xsim).
-- mutation score 100%는 **낙관적**이다. 변형도 TB도 같은 사람이 만들고 맞춰서(B17/B28/B30을 놓쳐서 체크를 추가함) 나온 값이라 TB 강도의 증거가 아니다. Agent 측정용 정답 세트로만 쓴다.
+### 규칙 (계속 유효)
+- 측정은 사용자 PowerShell 탭에서 보이게 돌린다 (`scripts/run_dbg.ps1 -Dut <dut> -Label <label>`, 이어 돌릴 때 `-Resume`).
+- Agent를 고칠 때는 결과를 보기 전에 판정 기준을 정하고, 바꾸면 바꿨다고 기록한다. 측정 중 코드 수정은 별도 worktree에서.
+- 무료 Gemini 한도: 로컬 카운터 약 493~499회에서 Google이 먼저 막는다. 초기화는 PT 자정(한국 17시). 30케이스 세트 1회가 하루 할당량의 대부분이다.
 
-### 다음 단계 (순서 고정)
-1. ~~`python -m scripts.run_eval --dut spi` 재실행 → B03 detected 확인~~ ✅ 완료 (TB 이름 폭 수정 포함)
-2. `python -m scripts.llm_ping`
-3. `python -m scripts.run_debug_eval --dut spi --dry-run` (기대: "DUT spi: 평가 대상 30개")
-4. `python -m scripts.run_debug_eval --dut spi --no-cache --label spi0`
-5. `python -m scripts.verify_fixes --dut spi --label spi0`
-6. 결과를 아래 기준으로 해석하고, 그 다음에 `CLAUDE.local.md` §B의 문제들에 대응
-
-### ⚠ 규칙: 첫 SPI 측정 전에는 Agent를 수정하지 않는다
-sync_fifo에서 튜닝한 Agent를 **그대로** SPI에 돌려야 일반화 성능이 보인다. 아래 기준은 결과를 보기 전에 정한 것이다.
-- 원인 위치 정확도가 sync_fifo(약 88%) 대비 어떤지
-- 증거 도구를 쓴 케이스 수 (sync_fifo는 0/17)
-- `max_steps`에 걸린 케이스 수
-- 수정 카테고리 분포 (pass/fail/no_fix)
-- 클럭 로직 오해 패턴(유령 주장)이 재현되는지
-결과를 본 뒤에 기준을 바꾸지 말고, 바꿔야 하면 바꿨다고 기록한다.
-
-### 이후 Phase 8 계획
-- 8-2: UART, I2C로 같은 측정 반복. UART는 사용자 RTL(`Projects/UART_mid-bit`) 그대로. **I2C는 사용자 요청으로 Claude가 사용자 스타일에 맞춰 RTL을 작성**(사용자 I2C는 미완성이었음) → RTL·TB·변형 모두 Claude 작성이라 측정 편향이 가장 크다. 리포트에 명시
-- 8-3: Regression Manager, Report Generator, `run_agent.py` + `run_agent.bat`
-  - 목표 사용: `dut/` 폴더에 RTL과 spec(필요하면 TB)만 넣고 bat 실행 → 명령어 입력 없이 전 과정이 돌고 report 생성
-  - 아이디어 후보(필수 아님): SVA 기반 판정 근거(SystemVerilog 단계), 커버리지 요약을 Agent 입력에 포함, 리포트 자동 생성
+### 다음 (순서)
+1. async FIFO 적용 사례 (0-5): self-checking TB → `run_agent`로 재현·원인·수정 → 문서화. 수정은 사용자가 한다.
+2. UART 견고성 약점 수정 (8-11, 사용자) → TB에 글리치·1클럭 펄스 체크 추가 → 적용 사례.
+3. v1.5: 반복 측정으로 변동 크기 측정(8-29), Agent 근거와 도구 결과 자동 대조(8-37), LLM TB 분포(6-6), 큰 VCD(3-2).
+4. v2: SystemVerilog + UVM. SVA가 실패 시각·신호를 직접 주면 파형 도구 미사용 문제를 구조적으로 해결할 수 있는지 확인.
 
 ---
 
@@ -141,6 +124,6 @@ sync_fifo에서 튜닝한 Agent를 **그대로** SPI에 돌려야 일반화 성�
 ---
 
 ## 8. 테스트
-- `pytest -q` 전체 641개가 기대값(8-35·8-16·1-5 수정, run_agent 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
+- `pytest -q` 전체 642개가 기대값 (2026-12-02, `make_mutant_dut` 테스트 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
 - Icarus가 없는 환경에서는 일부 테스트가 건너뛰거나 실패할 수 있다. 실패하면 환경 문제인지 코드 문제인지 구분해서 보고한다.
 - `sim` 패키지(`sim/runner.py`)가 없으면 `core/compile_gate.py` import가 실패한다. 프로젝트 루트에서 실행한다.
