@@ -192,3 +192,15 @@ def test_make_mutant_dut는_변형_적용_폴더를_만들고_정답은_넣지_�
     assert inp and not problems and inp.dut_top == "spi_system"
     with pytest.raises(ValueError):
         make_mutant_dut("spi", "B9", tmp_path / "x")                     # B9는 없음 (B09만 있음)
+
+
+def test_run_agent는_한글_요약과_원인을_받고_평가_프롬프트는_그대로다(dut):
+    """리포트는 summary_ko/root_cause_ko를 쓰고(없으면 영어), 한글 요청은 run_agent에서만 프롬프트에 들어간다."""
+    from core.debug_protocol import build_system_prompt
+    ko = json.loads(final(ids=[1]))
+    ko["report"].update(summary_ko="y가 반전된다", root_cause_ko="assign y = ~x; 때문에 반전된다")
+    res, fake = go(dut, [tool("read_rtl", file="rtl/a.v")] + FIX + [json.dumps(ko)])
+    md = render_report(res)
+    assert "- 요약: y가 반전된다" in md and "- 원인: assign y = ~x; 때문에 반전된다" in md
+    specs = [{"name": "read_rtl", "description": "d", "input_schema": {"properties": {}}}]
+    assert "summary_ko" not in build_system_prompt(specs) and "summary_ko" in build_system_prompt(specs, korean=True)

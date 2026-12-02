@@ -252,7 +252,13 @@ _CLOCK_RULE = """
 8. Registered (clocked) outputs keep their value until some branch assigns them again, and a value assigned in one state is still there in the next state. Before claiming that a signal is held too briefly or too long, or changes too early or too late, find EVERY assignment to it across all states (search_rtl), then confirm the timing with {check}."""
 
 
-def build_system_prompt(specs: list[dict[str, Any]]) -> str:
+_KOREAN_RULE = """
+Also add "summary_ko" and "root_cause_ko" to the final report: Korean translations of summary and root_cause.
+Keep signal names, file names and code as they are. summary and root_cause themselves stay in English."""
+
+
+def build_system_prompt(specs: list[dict[str, Any]], korean: bool = False) -> str:
+    # korean은 run_agent(실사용) 리포트용. 평가 모드는 False라 프롬프트가 측정 때와 같다.
     sim_rule = _SIM_RULE if any(sp.get("name") == "rerun_sim" for sp in specs) else ""
     have = {sp.get("name") for sp in specs}
     check = [t for t in ("read_vcd_signal", "sample_signals", "rerun_sim") if t in have]
@@ -287,7 +293,7 @@ Finish (only when you have evidence):
   "fix_proposal_ids": [<ids returned by propose_fix>],
   "confidence": "high" | "medium" | "low"
 }}}}
-"location" is required for rtl_bug. "evidence" is required for rtl_bug and tb_issue, and each "step" must be a step in which you actually called a tool.
+"location" is required for rtl_bug. "evidence" is required for rtl_bug and tb_issue, and each "step" must be a step in which you actually called a tool.{_KOREAN_RULE if korean else ""}
 
 ## Tools
 {_tool_doc(specs)}

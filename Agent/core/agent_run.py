@@ -202,7 +202,7 @@ def run_agent(inp: AgentInput, runner: Runner, client, work_dir: str | Path, max
         ev.waveform = initial_waveform(ws.vcd, ev.check_fails)
         ws.sim = make_sim_fn(runner, [inp.tb], inp.tb_top, root / f"agent{k}_sim")
         say(f"Debug Agent 실행 ({k}번째)")
-        return debug_loop(ws, ev, client, max_steps=max_steps,
+        return debug_loop(ws, ev, client, max_steps=max_steps, korean=True,
                           on_step=lambda s: say(f"  step {s.step}: {s.kind}{' ' + s.tool if s.tool else ''}"))
 
     run = attempt(1)
@@ -274,7 +274,8 @@ def render_report(r: AgentResult) -> str:
         out += ["## Agent 결과", "",
                 f"- 판정: `{rep.get('verdict')}`, 확신도 {rep.get('confidence')}",
                 f"- 위치: `{loc.get('file')}:{loc.get('line')}`" if loc else "- 위치: 없음",
-                f"- 요약: {rep.get('summary')}", f"- 원인: {rep.get('root_cause')}", ""]
+                f"- 요약: {rep.get('summary_ko') or rep.get('summary')}",
+                f"- 원인: {rep.get('root_cause_ko') or rep.get('root_cause')}", ""]
         if rep.get("evidence"):
             out += ["근거 (Agent가 쓴 설명이다. 도구 결과와 대조하지 않았으니 실제 확인은 위 시뮬레이션 결과와 검증된 수정으로 한다):"] + \
                    [f"- step {e.get('step')}: {e.get('observation')}" for e in rep["evidence"]] + [""]

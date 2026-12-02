@@ -159,8 +159,8 @@ def strip_unverified_fixes(report: dict[str, Any], ws: DebugWorkspace) -> tuple[
 def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 10,
                max_format_errors: int = 3, max_free_turns: int = 3, model: str | None = None, temperature: float = 0.0,
                max_output_tokens: int | None = 1500, empty_retries: int = 2,
-               on_step: Callable[[StepLog], None] | None = None) -> DebugRun:
-    system = build_system_prompt(tool_specs(ws))
+               on_step: Callable[[StepLog], None] | None = None, korean: bool = False) -> DebugRun:
+    system = build_system_prompt(tool_specs(ws), korean=korean)
     initial = build_initial_message(evidence)
     run = DebugRun(status="max_steps", initial_message=initial,
                    prompt_sha=hashlib.sha256(system.encode("utf-8")).hexdigest()[:12])
