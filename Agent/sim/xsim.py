@@ -1,3 +1,4 @@
+import os
 import time
 from pathlib import Path
 
@@ -38,9 +39,16 @@ class XsimSim(Simulator):
         wd.mkdir(parents=True, exist_ok=False)
 
         # 3) files.f, run.tcl 생성 (UTF-8, BOM 없음)
-        (wd / "files.f").write_text(
-            "\n".join(p.as_posix() for p in sources) + "\n", encoding="utf-8"
-        )
+        # 1-5: 경로를 따옴표로 감싼다 (공백이 있으면 xvlog가 경로를 쪼갠다). Windows의 xvlog는 인자 파일을
+        # 시스템 코드페이지(한국어 Windows는 CP949)로 읽으므로 mbcs로 쓴다 (UTF-8이면 한글 경로를 못 찾는다)
+        listing = "\n".join(f'"{p.as_posix()}"' for p in sources) + "\n"
+        enc = "mbcs" if os.name == "nt" else "utf-8"
+        try:
+            listing.encode(enc)
+        except UnicodeEncodeError as e:
+            raise ValueError(f"소스 경로에 시스템 코드페이지로 쓸 수 없는 문자가 있어 xvlog가 읽을 수 없습니다: "
+                             f"{listing[max(0, e.start - 40):e.end + 20]!r}. 영문/한글 경로로 옮기세요.") from e
+        (wd / "files.f").write_text(listing, encoding=enc)
         tcl = _TCL_TEMPLATE.read_text(encoding="utf-8").format(
             vcd_name=self.vcd_name, run_time=self.run_time
         )

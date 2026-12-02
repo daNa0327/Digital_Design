@@ -5,6 +5,7 @@
 마지막 1개는 실제 Vivado로 끝까지 실행한다 (Vivado가 없으면 건너뜀).
 """
 
+import os
 import shutil
 from pathlib import Path
 
@@ -84,11 +85,37 @@ def test_generated_files(tmp_path, src, monkeypatch):
     wd = tmp_path / "w1"
     res = XsimSim().run([str(src)], "a", str(wd))
     assert [Path(s).name for s in res.sources] == ["a.v"]
-    listed = (wd / "files.f").read_text(encoding="utf-8").split()
-    assert len(listed) == 1 and Path(listed[0]).samefile(src)
+    listed = (wd / "files.f").read_text(encoding="mbcs" if os.name == "nt" else "utf-8").splitlines()
+    assert len(listed) == 1 and listed[0].startswith('"') and Path(listed[0].strip('"')).samefile(src)
     tcl = (wd / "run.tcl").read_text(encoding="utf-8")
     assert "open_vcd dump.vcd" in tcl and "run all" in tcl
-    
+
+
+def test_files_f는_공백이_있는_경로를_따옴표로_감싼다(tmp_path, monkeypatch):
+    """1-5: 공백이 있는 경로가 xvlog -f에서 쪼개지지 않게 한 줄에 하나씩 따옴표로 감싼다."""
+    d = tmp_path / "my rtl"
+    d.mkdir()
+    (d / "a.v").write_text("module a; endmodule\n")
+    fake, _ = _fake_run_tool({})
+    monkeypatch.setattr("sim.xsim.run_tool", fake)
+    wd = tmp_path / "work dir"
+    XsimSim().run([str(d / "a.v")], "a", str(wd))
+    line = (wd / "files.f").read_text(encoding="mbcs" if os.name == "nt" else "utf-8").strip()
+    assert line == f'"{(d / "a.v").resolve().as_posix()}"' and " " in line
+
+
+@pytest.mark.skipif(shutil.which("xvlog") is None, reason="Vivado 없음")
+def test_공백과_한글이_있는_경로에서도_xsim이_끝까지_돈다(tmp_path):
+    """1-5 실제 Vivado: 공백과 한글이 있는 소스·작업 폴더에서도 PASS까지 간다 (수정 전에는 xvlog가 Can not find file)."""
+    from core.analyzer import analyze
+    root = Path(__file__).resolve().parents[1]
+    d = tmp_path / "소스 폴더"
+    d.mkdir()
+    for f in list((root / "dut" / "sync_fifo" / "rtl").glob("*.v")) + [root / "dut" / "sync_fifo" / "tb" / "tb_sync_fifo_sc.v"]:
+        shutil.copy(f, d / f.name)
+    rr = XsimSim().run(sorted(str(p) for p in d.glob("*.v")), "sync_fifo_sc_tb", str(tmp_path / "work dir" / "run"))
+    assert rr.stopped_at is None and analyze(rr).status == "PASS"
+
 
 
 @pytest.mark.skipif(shutil.which("xvlog") is None, reason="Vivado 없음")
