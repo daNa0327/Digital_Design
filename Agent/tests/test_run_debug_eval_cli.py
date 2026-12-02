@@ -168,3 +168,20 @@ def test_캐시를_켜면_새_표본이_아니라는_안내를_출력한다(setu
     install_client(monkeypatch, calls, [tool("read_rtl", file="rtl/a.v"), final(2)])
     cli.main(["--catalog", str(cat), "--out", str(tmp / "o3"), "--report", str(tmp / "r3.md"), "--no-cache"])
     assert "새 표본이 되지 않는다" not in capsys.readouterr().out
+
+
+def test_resume은_빈_새_폴더와_결과_있는_옛_폴더가_섞이면_고르지_않는다(tmp_path):
+    """8-16: 가장 최근 폴더가 비어 있고 옛 폴더에 결과가 있으면 모호하므로 None과 이유. 최근 폴더에 결과가 있으면 그것."""
+    old = tmp_path / "runs" / "dbgeval_x_20260101_000000"
+    new = tmp_path / "runs" / "dbgeval_x_20260202_000000"
+    (old / "work" / "cases").mkdir(parents=True)
+    (old / "work" / "cases" / "B01.json").write_text("{}")
+    new.mkdir(parents=True)
+    out, problem = cli.resume_target(tmp_path, "x")
+    assert out is None and "--out" in problem and new.name in problem
+    (new / "work" / "cases").mkdir(parents=True)
+    (new / "work" / "cases" / "B01.json").write_text("{}")
+    assert cli.resume_target(tmp_path, "x") == (new, None)
+    only = tmp_path / "runs" / "dbgeval_y_20260101_000000"
+    only.mkdir(parents=True)
+    assert cli.resume_target(tmp_path, "y") == (only, None)        # 폴더가 하나뿐이면 비어 있어도 그것 (첫 시도 직후 중단)

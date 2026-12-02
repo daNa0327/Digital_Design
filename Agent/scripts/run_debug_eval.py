@@ -30,6 +30,25 @@ def latest_out(root: Path, label: str) -> Path | None:
     return found[-1] if found else None
 
 
+def _n_cases(p: Path) -> int:
+    return sum(1 for _ in (p / "work" / "cases").glob("*.json"))
+
+
+def resume_target(root: Path, label: str) -> tuple[Path | None, str | None]:
+    """8-16: --resume이 이어갈 폴더. 가장 최근 폴더가 비어 있는데 더 오래된 같은 라벨 폴더에 결과가 있으면
+    어느 쪽을 이어갈지 모호하므로 고르지 않고 이유를 돌려준다 (i2c0에서 빈 새 폴더를 이어받아 처음부터 다시 돈 사례)."""
+    found = sorted((root / "runs").glob(f"dbgeval_{label}_*"))
+    if not found:
+        return None, f"이어갈 폴더가 없습니다 (runs/dbgeval_{label}_*). --out을 지정하거나 --resume 없이 실행하세요."
+    last = found[-1]
+    if _n_cases(last) == 0:
+        older = [p for p in found[:-1] if _n_cases(p) > 0]
+        if older:
+            return None, (f"가장 최근 폴더 {last.name}에는 결과가 없고 {older[-1].name}에는 {_n_cases(older[-1])}개가 있습니다. "
+                          "어느 쪽을 이어갈지 --out으로 지정하세요.")
+    return last, None
+
+
 def main(argv: list | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dut", default="sync_fifo", help="평가할 DUT 이름 (기본 카탈로그: bugs/<dut>/bugs.json)")
@@ -70,10 +89,11 @@ def main(argv: list | None = None) -> int:
     if a.out:
         out = Path(a.out)
     elif a.resume:
-        out = latest_out(ROOT, a.label)
+        out, problem = resume_target(ROOT, a.label)
         if out is None:
-            print(f"이어갈 폴더가 없습니다 (runs/dbgeval_{a.label}_*). --out을 지정하거나 --resume 없이 실행하세요.")
+            print(problem)
             return 2
+        print(f"이어갈 폴더: {out.name} (끝난 케이스 {_n_cases(out)}개)")
     else:
         out = ROOT / "runs" / f"dbgeval_{a.label}_{time.strftime('%Y%m%d_%H%M%S')}"
 
