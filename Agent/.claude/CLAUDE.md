@@ -24,8 +24,8 @@
 
 ## 3. 프로젝트 개요 (RVA v1, 완료)
 
-Agent 버전 로드맵(2026-12-03 사용자 결정, README 기준): **v1** Verilog RTL 기능 검증 자동화 → **v1.5** 반복 측정으로 변동 폭 확정 후 v1 동결 → **v2** SystemVerilog + UVM (직접 만든 Sync FIFO UVM → 직접 설계한 RV32I pipeline CPU + UVM, 실제 개발 버그와 비교, 2027 2학기 말 동결).
-v2.5, v3(PPA), v1.5 나머지 항목(I2C 정확도, 여러 곳 수정 세트), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표와 v2 완료 기준 5개는 `README.md` "최종 목표" 절.
+Agent 버전 로드맵(2026-12-03 사용자 결정, README 기준): **v1** Verilog RTL 기능 검증 자동화 → **v1.5** 반복 측정으로 변동 폭 확정 후 v1 동결 → **v2** SystemVerilog + UVM (직접 만든 Sync FIFO UVM → 직접 설계한 RV32I pipeline CPU + UVM, 실제 개발 버그와 비교, 2027 2학기 말 동결) → **v3** PPA 분석 리포트 (2026-12-03 추가: Vivado 합성·구현 리포트(timing, utilization, power) 파싱 → critical path 원인 해석 → 개선안, 수치는 파서가 뽑고 LLM은 해석·요약만, 개선안은 재합성으로 검증, v2 동결 이후 2027 겨울~).
+v2.5, v1.5 나머지 항목(I2C 정확도, 여러 곳 수정 세트), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표, v2 완료 기준 5개, v3 완료 기준 4개는 `README.md` "최종 목표" 절.
 
 ### 파이프라인
 RTL → RTL 분석 → TB 생성(선택) → 시뮬레이션 → 로그 분석 → 파형(VCD) 분석 → 실패 감지 → 원인 분석 → 수정 제안 → 수정 검증 → Regression → Report
