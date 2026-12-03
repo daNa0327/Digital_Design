@@ -214,3 +214,10 @@ def test_client_retries_gemini_rate_limit_end_to_end():
     client = LLMClient(GeminiProvider(model="m", client=sdk), sleep=slept.append)
     assert client.generate(LLMRequest(prompt="x")).text == "done"
     assert slept == [2.0] and len(sdk.calls) == 2
+
+def test_gemini_json_mode_sets_response_mime_type():
+    """v1.5: json_mode면 응답을 JSON으로 강제한다 (도구 턴의 MALFORMED_FUNCTION_CALL 방지). 끄면 config에 없다."""
+    sdk = FakeSDK(ok_result('{"action": "final"}'))
+    p = GeminiProvider(model="m1", client=sdk)
+    p.generate(LLMRequest(prompt="hi", json_mode=True))
+    assert sdk.calls[0]["config"] == {"temperature": 0.0, "response_mime_type": "application/json"}

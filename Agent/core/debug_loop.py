@@ -88,6 +88,7 @@ class DebugRun:
     initial_message: str = ""        # Agent이 처음 받은 증거 메시지 (사후 분석에서 Agent가 무엇을 알았는지 확인)
     prompt_sha: str = ""             # 시스템 프롬프트(규약 + 도구 명세)의 해시. 어떤 프롬프트로 얻은 결과인지 구분
     stripped_fix_ids: list[Any] = field(default_factory=list)
+    json_mode: bool = False           # v1.5: LLM 응답을 JSON 모드로 받았는지 (측정 조건 구분)
     timing_gate_rejections: int = 0   # F3b: 근거 없는 타이밍 주장으로 거부한 횟수 (0 또는 1)   # F5: rerun_sim PASS가 아니라 보고서에서 뺀 수정안 id
 
     @property
@@ -109,7 +110,7 @@ class DebugRun:
             "steps": [vars(s) for s in self.steps],
             "turns": [{"step": t.step, "assistant": t.assistant, "observation": t.observation} for t in self.turns],
             "proposals": self.proposals,
-            "prompt_sha": self.prompt_sha, "initial_message": self.initial_message,
+            "prompt_sha": self.prompt_sha, "json_mode": self.json_mode, "initial_message": self.initial_message,
             "stripped_fix_ids": self.stripped_fix_ids, "timing_gate_rejections": self.timing_gate_rejections,
         }
 
@@ -164,12 +165,12 @@ def strip_unverified_fixes(report: dict[str, Any], ws: DebugWorkspace) -> tuple[
 
 def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 10,
                max_format_errors: int = 3, max_free_turns: int = 3, model: str | None = None, temperature: float = 0.0,
-               max_output_tokens: int | None = 1500, empty_retries: int = 2,
+               max_output_tokens: int | None = 1500, empty_retries: int = 2, json_mode: bool = True,
                on_step: Callable[[StepLog], None] | None = None, korean: bool = False) -> DebugRun:
     system = build_system_prompt(tool_specs(ws), korean=korean)
     initial = build_initial_message(evidence)
     run = DebugRun(status="max_steps", initial_message=initial,
-                   prompt_sha=hashlib.sha256(system.encode("utf-8")).hexdigest()[:12])
+                   prompt_sha=hashlib.sha256(system.encode("utf-8")).hexdigest()[:12], json_mode=json_mode)
     tool_steps: set[int] = set()
     tools_used: set[str] = set()
     timing_gate_used = False                  # F3b: 타이밍 주장 거부는 케이스당 1회
@@ -194,7 +195,8 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
         while True:
             try:
                 resp = client.generate(LLMRequest(prompt=prompt, system=system, model=model,
-                                                  temperature=temperature, max_output_tokens=max_output_tokens))
+                                                  temperature=temperature, max_output_tokens=max_output_tokens,
+                                                  json_mode=json_mode))
             except DailyQuotaExceeded as e:
                 run.status, run.error = "quota", str(e)
                 resp = None

@@ -25,7 +25,7 @@
 ## 3. 프로젝트 개요 (RVA v1, 완료)
 
 Agent 버전 로드맵(2026-12-03 사용자 결정, README 기준): **v1** Verilog RTL 기능 검증 자동화 → **v1.5** 반복 측정으로 변동 폭 확정 후 v1 동결 → **v2** SystemVerilog + UVM (직접 만든 Sync FIFO UVM → 직접 설계한 RV32I pipeline CPU + UVM, 실제 개발 버그와 비교, 2027 2학기 말 동결).
-v2.5, v3(PPA), v1.5 나머지 항목(JSON 모드, I2C 정확도, 여러 곳 수정 세트), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표와 v2 완료 기준 5개는 `README.md` "최종 목표" 절.
+v2.5, v3(PPA), v1.5 나머지 항목(I2C 정확도, 여러 곳 수정 세트), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표와 v2 완료 기준 5개는 `README.md` "최종 목표" 절.
 
 ### 파이프라인
 RTL → RTL 분석 → TB 생성(선택) → 시뮬레이션 → 로그 분석 → 파형(VCD) 분석 → 실패 감지 → 원인 분석 → 수정 제안 → 수정 검증 → Regression → Report
@@ -44,10 +44,10 @@ bugs/     sync_fifo/bugs.json, spi/bugs.json, uart/bugs.json, i2c/bugs.json (변
 docs/     trouble_shooting_report.md(문제 71건, 전 버전 공통)
 docs/v1/  NOTES_ps0.md ~ NOTES_ps8.md (Phase별 기록), plan_v1_remaining.md(v1 남은 일)
           (fix_design_ps8.md는 삭제, 커밋 bd83772에 남아 있음. 요약은 NOTES_ps8)
-docs/v1.5/ case_async_fifo.md(첫 적용 사례), NOTES_838.md(v1.5-1 여러 곳 수정 검증)
+docs/v1.5/ case_async_fifo.md(첫 적용 사례), NOTES_838.md(v1.5-1 여러 곳 수정 검증), NOTES_json_mode.md(빈 응답·형식 오류 원인과 JSON 모드)
 tb_guide.md  run_agent용 TB 작성 규약 (프로젝트 루트)
 reports/  run_agent 리포트. reports/test/ = v1 평가 리포트 (평가 스크립트 기본 출력은 아직 reports/)
-tests/    pytest (전체 664개가 기대값)
+tests/    pytest (전체 667개가 기대값)
 runs/     실행 결과(results.json, work/ 등)
 ```
 
@@ -114,7 +114,7 @@ runs/     실행 결과(results.json, work/ 등)
 ### 다음 (순서)
 1. ~~async FIFO 적용 사례 (0-5)~~ ✅ 2026-12-02: Agent가 `fifo_ctrl.v:84` 지목(가설), 사용자가 직접 수정해 PASS (`docs/v1.5/case_async_fifo.md`).
    → ~~v1.5 첫 항목 8-38~~ ✅ 2026-12-02: `rerun_sim(proposal_ids)` 조합 적용 + COMPILE_ERROR 메시지 전달 + F5·`check_fix` 조합 기준 + 규칙 7. async 수정 전 RTL 3/3 검증됨, sync_fifo 회귀 v15a exact 15/17·still_fail 0 (`docs/v1.5/NOTES_838.md`). **평가 프롬프트와 `check_fix` 정의가 바뀌어 v1 측정과 같은 조건이 아니다.**
-2. v1.5: 반복 측정으로 변동 폭 측정(8-29, SPI 3회 `v15s1~3`, 하루 1회) → `docs/v1.5/NOTES_variance.md` → **v1 동결**. 동결 전 정리 작업(`plan_improvement.md` 7번, LLM 0)은 해도 된다. ~~근거 자동 대조(8-37)~~ ✅
+2. v1.5: 반복 측정으로 변동 폭 측정(8-29, SPI 3회 `v15s1~3`, 하루 1회) → `docs/v1.5/NOTES_variance.md` → **v1 동결**. 동결 전 정리 작업(`plan_improvement.md` 7번, LLM 0)은 해도 된다. ~~근거 자동 대조(8-37)~~ ✅ ~~JSON 모드~~ ✅ 2026-12-03 (Debug Agent 호출은 `json_mode=True`, sync_fifo v15j MALFORMED 34→5·빈 응답 재시도 12→2·형식 오류 4→1·exact 16/17. 미리 정한 기준 1개 미달인데 사용자가 채택. `docs/v1.5/NOTES_json_mode.md`). 이후 측정은 JSON 모드 조건
 3. v2 준비: xsim UVM 예제 확인(`-L uvm`, `UVM_ERROR` 로그, coverage 리포트 도구)을 먼저 한다. 이 PC에서 확인한 적 없음.
 4. v2: Sync FIFO UVM(사용자 작성)에 연결 → RV32I CPU + UVM. **CPU 개발 중 버그를 처음부터 기록**한다(증상, 처음 실패한 테스트, 원인 파일·행, 수정 커밋, 버그 직전 커밋). 완료 기준 3번(실제 버그와 비교)이 이 기록에 달려 있다.
    - 열린 질문: v2 범위에 SVA가 명시돼 있지 않다. "SVA로 파형 도구 미사용 문제를 푸는가" 가설을 넣을지는 사용자 결정.
@@ -130,6 +130,6 @@ runs/     실행 결과(results.json, work/ 등)
 ---
 
 ## 8. 테스트
-- `pytest -q` 전체 664개가 기대값 (2026-12-02, 8-37 근거 대조 테스트 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
+- `pytest -q` 전체 667개가 기대값 (2026-12-03, JSON 모드 테스트 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
 - Icarus가 없는 환경에서는 일부 테스트가 건너뛰거나 실패할 수 있다. 실패하면 환경 문제인지 코드 문제인지 구분해서 보고한다.
 - `sim` 패키지(`sim/runner.py`)가 없으면 `core/compile_gate.py` import가 실패한다. 프로젝트 루트에서 실행한다.

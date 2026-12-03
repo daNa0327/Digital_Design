@@ -134,7 +134,7 @@ Agent/
 ├── dut/{sync_fifo,spi,uart,i2c}/   # rtl/, tb/, spec.md
 ├── bugs/{sync_fifo,spi,uart,i2c}/bugs.json
 ├── reports/                    # run_agent 리포트, test/ = v1 평가 리포트
-├── docs/                       # trouble_shooting_report, v1/ (NOTES_ps0 ~ NOTES_ps8, plan_v1_remaining), v1.5/ (case_async_fifo, NOTES_838)
+├── docs/                       # trouble_shooting_report, v1/ (NOTES_ps0 ~ NOTES_ps8, plan_v1_remaining), v1.5/ (case_async_fifo, NOTES_838, NOTES_json_mode)
 ├── tb_guide.md                 # run_agent용 TB 작성 규약
 ├── tests/                      # pytest 642개, data/ (실제 xsim 로그·VCD)
 ├── Manual_test/                # Phase 0 수동 실행 (async FIFO)
@@ -328,7 +328,7 @@ python -m scripts.show_rtl dut/spi/rtl
 | 7 | Debug Agent Loop: 도구, 대화 규약, 루프, 평가 하니스, 수정안 검증 (`docs/v1/NOTES_ps7.md`) | ✅ |
 | 8 | SPI·UART·I2C로 일반화 확인, Agent 수정 F1~F5, held-out 측정, 실사용 진입점 `run_agent` (`docs/v1/NOTES_ps8.md`) | ✅ |
 
-**v1 이후:** async FIFO 적용 사례 완료 (`docs/v1.5/case_async_fifo.md`). v1.5 항목 중 `rerun_sim` 다중 수정안 적용(8-38, `docs/v1.5/NOTES_838.md`, 3회·한 사례라 근거는 약함)과 Agent 근거 자동 대조(8-37) 완료. 다음은 반복 측정으로 변동 폭을 재는 것이고, 그 뒤 v1을 동결합니다.
+**v1 이후:** async FIFO 적용 사례 완료 (`docs/v1.5/case_async_fifo.md`). v1.5 항목 중 `rerun_sim` 다중 수정안 적용(8-38, `docs/v1.5/NOTES_838.md`, 3회·한 사례라 근거는 약함), Agent 근거 자동 대조(8-37), LLM 응답 JSON 모드(빈 응답 재시도·형식 오류 감소, `docs/v1.5/NOTES_json_mode.md`) 완료. 다음은 반복 측정으로 변동 폭을 재는 것이고, 그 뒤 v1을 동결합니다.
 
 ### 최종 목표
 
@@ -341,7 +341,7 @@ RVA는 범용 검증 도구를 만드는 프로젝트가 아닙니다. 검증 �
 | 버전 | 범위 | 완료 기준 | 시기 |
 |---|---|---|---|
 | RVA v1 ✅ | Verilog RTL 기능 검증 자동화 (Phase 0~8) | 평가 세트에서 mutation score, 원인 위치 정확도, 수정안 품질 측정 | 2026-12 |
-| RVA v1.5 | 반복 측정으로 실행 간 변동 폭 측정 (8-29). 나머지 튜닝은 하지 않음 | SPI 3회 측정으로 변동 폭 확정, 이후 v1 동결 | 2026 겨울 |
+| RVA v1.5 | 남은 오류 제거(여러 곳 수정 검증, 근거 대조, JSON 모드) + 반복 측정으로 실행 간 변동 폭 측정 (8-29) | SPI 3회 측정으로 변동 폭 확정, 이후 v1 동결 | 2026 겨울 |
 | RVA v2 | SystemVerilog + UVM: xsim UVM 실행, UVM 로그·scoreboard 불일치 해석, coverage 리포트 읽기. 첫 대상은 직접 만든 Sync FIFO UVM, 주 대상은 직접 만든 RV32I pipeline CPU | 아래 완료 기준 모두 충족 | 2026 겨울 ~ 2027 2학기 |
 
 **RVA v2 완료 기준**
@@ -354,6 +354,6 @@ RVA는 범용 검증 도구를 만드는 프로젝트가 아닙니다. 검증 �
 | 4 | 모든 수치는 3회 반복 측정하고, 변동 폭보다 큰 차이만 개선으로 주장한다 |
 | 5 | 1페이지 결과 요약과 설계 결정 기록을 남긴다 |
 
-**하지 않는 것:** v2.5, v3(PPA 리포트 파싱), v1.5의 나머지 항목(JSON 출력 모드, I2C 정확도, 여러 곳 수정 평가 세트), Verilog DUT 추가, LLM 모델 비교. 원래 계획은 `docs/v1.5/plan_improvement.md`에 남아 있습니다. 결과물의 목적(실제 설계 위에서의 검증)과 직접 관련이 적어 뺐습니다.
+**하지 않는 것:** v2.5, v3(PPA 리포트 파싱), v1.5의 나머지 항목(I2C 정확도, 여러 곳 수정 평가 세트), Verilog DUT 추가, LLM 모델 비교. 원래 계획은 `docs/v1.5/plan_improvement.md`에 남아 있습니다. 결과물의 목적(실제 설계 위에서의 검증)과 직접 관련이 적어 뺐습니다.
 
 버전 사이의 개선은 "막연한 개선"이 아니라 판정 기준을 먼저 정하고 달성 여부로 마무리합니다.

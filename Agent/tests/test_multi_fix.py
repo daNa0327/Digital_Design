@@ -169,3 +169,16 @@ def test_에러_한_줄_형식():
     e = ErrorItem("xvlog", "VRFC 10-2989", "'t' is not declared", file="C:/w/rtl/a.v", line=3)
     assert format_error(e) == "xvlog VRFC 10-2989: 't' is not declared [C:/w/rtl/a.v:3]"
     assert format_error(ErrorItem("xelab", None, "boom")) == "xelab: boom"
+
+
+def test_debug_loop는_기본으로_JSON_모드를_요청하고_기록한다():
+    from core.debug_loop import debug_loop
+    from core.debug_protocol import Evidence
+    ws = mk_ws()
+    fake = FakeLLM([json.dumps({"thought": "d", "action": "final", "report": {
+        "verdict": "unknown", "summary": "s", "root_cause": "c", "evidence": [], "fix_proposal_ids": [],
+        "confidence": "low"}})])
+    ev = Evidence("a", "FAIL", "FAIL", [], 0, 1, 1, ws.list_files())
+    run = debug_loop(ws, ev, LLMClient(fake), max_steps=2)
+    assert fake.calls and all(r.json_mode for r in fake.calls)
+    assert run.to_dict()["json_mode"] is True

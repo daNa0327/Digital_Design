@@ -244,3 +244,13 @@ def test_이전_버전이_저장한_나쁜_캐시는_미스로_취급하고_덮�
     assert (r.text, r.cached) == ("fresh", False) and client.stats.cache_hits == 0
     assert LLMResponse.from_dict(cache.get(key)).text == "fresh"
     assert client.generate(req).cached is True
+
+
+def test_cache_key_separates_json_mode_but_keeps_old_keys():
+    """json_mode를 켠 요청은 다른 키, 끈 요청은 필드가 생기기 전과 같은 키 (기존 캐시 유지)."""
+    import hashlib, json
+    old = hashlib.sha256(json.dumps({"provider": "gemini", "model": "m1", "prompt": "p", "system": None,
+                                     "temperature": 0.0, "max_output_tokens": None},
+                                    sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    assert LLMRequest(prompt="p").cache_key("gemini", "m1") == old
+    assert LLMRequest(prompt="p", json_mode=True).cache_key("gemini", "m1") != old

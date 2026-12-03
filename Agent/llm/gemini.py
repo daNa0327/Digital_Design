@@ -37,6 +37,8 @@ class GeminiProvider(LLMProvider):
             config["system_instruction"] = request.system
         if request.max_output_tokens:
             config["max_output_tokens"] = request.max_output_tokens
+        if request.json_mode:
+            config["response_mime_type"] = "application/json"
         started = time.monotonic()
         try:
             resp = self._client.models.generate_content(model=model, contents=request.prompt, config=config)

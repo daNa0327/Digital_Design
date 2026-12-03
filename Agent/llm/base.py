@@ -15,12 +15,15 @@ class LLMRequest:
     model: str | None = None            # None이면 제공자의 기본 모델
     temperature: float = 0.0            # 재현성을 위해 기본 0
     max_output_tokens: int | None = None
+    json_mode: bool = False             # 응답을 JSON으로 강제 (제공자가 지원할 때). v1.5: MALFORMED_FUNCTION_CALL 방지
 
     def cache_key(self, provider: str, default_model: str) -> str:
         """같은 제공자, 같은 모델, 같은 요청이면 같은 키. 캐시와 재생(replay)에 쓴다."""
         payload = {"provider": provider, "model": self.model or default_model, "prompt": self.prompt,
                    "system": self.system, "temperature": self.temperature,
                    "max_output_tokens": self.max_output_tokens}
+        if self.json_mode:                  # 끈 요청은 키가 예전과 같다 (기존 캐시 유지)
+            payload["json_mode"] = True
         return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
