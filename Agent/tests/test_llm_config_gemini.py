@@ -221,3 +221,12 @@ def test_gemini_json_mode_sets_response_mime_type():
     p = GeminiProvider(model="m1", client=sdk)
     p.generate(LLMRequest(prompt="hi", json_mode=True))
     assert sdk.calls[0]["config"] == {"temperature": 0.0, "response_mime_type": "application/json"}
+
+
+def test_gemini_keeps_finish_message_for_diagnosis():
+    """v1.5: MALFORMED_FUNCTION_CALL 같은 종료의 설명(시도한 호출)을 남긴다. 없으면 None."""
+    r = ok_result("", finish="MALFORMED_FUNCTION_CALL")
+    r.candidates[0].finish_message = "Malformed function call: read_rtl(file='rtl/a.v')" + "x" * 1000
+    resp = GeminiProvider(model="m1", client=FakeSDK(r)).generate(LLMRequest(prompt="hi"))
+    assert resp.finish_message.startswith("Malformed function call: read_rtl") and len(resp.finish_message) == 500
+    assert GeminiProvider(model="m1", client=FakeSDK(ok_result())).generate(LLMRequest(prompt="hi")).finish_message is None

@@ -67,6 +67,8 @@ class StepLog:
     finish_reason: str | None = None  # LLM이 멈춘 이유 (STOP이 아니면 잘렸을 수 있다. 예: MAX_TOKENS)
     retries: int = 0                  # 이 단계에서 빈 응답을 받아 같은 요청을 다시 보낸 횟수
     retry_reasons: list[str | None] = field(default_factory=list)   # 버려진 빈 응답들의 finish_reason
+    finish_message: str | None = None # v1.5 진단: 제공자의 종료 설명 (MALFORMED_FUNCTION_CALL이면 시도한 호출)
+    retry_messages: list[str | None] = field(default_factory=list)  # 버려진 빈 응답들의 종료 설명
 
 
 @dataclass
@@ -190,7 +192,7 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
     while used < max_steps and step < max_steps + max_free_turns:
         step += 1
         prompt = build_prompt(initial, run.turns, max_steps - used)
-        retries, retry_reasons = 0, []
+        retries, retry_reasons, retry_messages = 0, [], []
         resp = None
         while True:
             try:
@@ -222,6 +224,7 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
                 break
             retries += 1
             retry_reasons.append(resp.finish_reason)
+            retry_messages.append(resp.finish_message)
             run.empty_retries += 1
         if resp is None:
             break
@@ -235,7 +238,8 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
             fr = resp.finish_reason
             extra = f" [finish_reason={fr}]" if fr not in (None, "STOP") else ""
             record(StepLog(step, "format_error", note=str(e) + extra, cached=resp.cached, finish_reason=fr,
-                           retries=retries, retry_reasons=retry_reasons),
+                           retries=retries, retry_reasons=retry_reasons,
+                           retry_messages=retry_messages, finish_message=resp.finish_message),
                    resp.text.strip()[:FORMAT_ERROR_KEEP], json.dumps({"error": msg}, ensure_ascii=False))
             if consecutive_fmt >= max_format_errors:
                 run.status, run.error = "format_errors", f"형식 오류 {consecutive_fmt}회 연속"
@@ -258,7 +262,8 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
                 run.normalized_calls += 1
             record(StepLog(step, "tool", act.tool, act.args,
                            note="평탄한 호출을 tool 호출로 정규화" if act.normalized else "", cached=resp.cached, finish_reason=resp.finish_reason,
-                           retries=retries, retry_reasons=retry_reasons),
+                           retries=retries, retry_reasons=retry_reasons,
+                           retry_messages=retry_messages, finish_message=resp.finish_message),
                    _compact({"thought": act.thought, "action": "tool", "tool": act.tool, "args": act.args}),
                    json.dumps(result, ensure_ascii=False))
             continue
@@ -279,14 +284,16 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
             run.rejected_reports += 1
             note = "; ".join(problems)
             record(StepLog(step, "report_rejected", note=note, cached=resp.cached, finish_reason=resp.finish_reason,
-                           retries=retries, retry_reasons=retry_reasons),
+                           retries=retries, retry_reasons=retry_reasons,
+                           retry_messages=retry_messages, finish_message=resp.finish_message),
                    _compact({"thought": act.thought, "action": "final", "report": act.report}),
                    json.dumps({"error": "REPORT REJECTED. Fix these and send a corrected final report "
                                         "(or call more tools if you need evidence): " + note},
                               ensure_ascii=False))
             continue
         record(StepLog(step, "final", cached=resp.cached, finish_reason=resp.finish_reason,
-                       retries=retries, retry_reasons=retry_reasons),
+                       retries=retries, retry_reasons=retry_reasons,
+                           retry_messages=retry_messages, finish_message=resp.finish_message),
                _compact({"thought": act.thought, "action": "final", "report": act.report}), "{}")
         run.report, run.stripped_fix_ids = strip_unverified_fixes(act.report, ws)
         run.status = "final"

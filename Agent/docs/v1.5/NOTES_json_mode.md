@@ -64,3 +64,9 @@ sync_fifo 17케이스 1회 (`run_dbg.ps1 -Dut sync_fifo -Label v15j`), 비교 �
 
 **채택 (2026-12-03 사용자 결정).** 기준 1(MALFORMED 3 이하)은 미달이지만, 목적인 낭비 호출(빈 응답 재시도)과 형식 오류 감소는 달성했다고 판단. 기준을 결과를 본 뒤 바꾼 것이므로 여기에 기록한다.
 이후 측정(v15s1~)은 JSON 모드 조건이다. v15a 이전 결과와는 조건이 다르다.
+
+## 5. 후속: 종료 설명 저장 (진단용, 측정 조건 변경 없음)
+
+`MALFORMED_FUNCTION_CALL`의 실제 내용을 보려고 Gemini 응답의 `finish_message`(앞 500자)를 `LLMResponse.finish_message`로 받고,
+각 단계 기록(`steps[]`)에 `finish_message`, 버려진 빈 응답의 `retry_messages`로 남긴다. 프롬프트·호출 설정은 그대로다.
+SDK `Candidate`에 이 필드가 있는 것은 확인했지만, 무료 티어가 실제로 내용을 채우는지는 SPI v15s1에서 처음 확인한다. 전체 `pytest -q` 669개.

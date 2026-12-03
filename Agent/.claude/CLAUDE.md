@@ -47,7 +47,7 @@ docs/v1/  NOTES_ps0.md ~ NOTES_ps8.md (Phase별 기록), plan_v1_remaining.md(v1
 docs/v1.5/ case_async_fifo.md(첫 적용 사례), NOTES_838.md(v1.5-1 여러 곳 수정 검증), NOTES_json_mode.md(빈 응답·형식 오류 원인과 JSON 모드)
 tb_guide.md  run_agent용 TB 작성 규약 (프로젝트 루트)
 reports/  run_agent 리포트. reports/test/ = v1 평가 리포트 (평가 스크립트 기본 출력은 아직 reports/)
-tests/    pytest (전체 667개가 기대값)
+tests/    pytest (전체 669개가 기대값)
 runs/     실행 결과(results.json, work/ 등)
 ```
 
@@ -130,6 +130,6 @@ runs/     실행 결과(results.json, work/ 등)
 ---
 
 ## 8. 테스트
-- `pytest -q` 전체 667개가 기대값 (2026-12-03, JSON 모드 테스트 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
+- `pytest -q` 전체 669개가 기대값 (2026-12-03, JSON 모드·종료 설명 저장 테스트 추가 후). `tests/test_spi_dut.py` 9개, `tests/test_uart_dut.py` 3개, `tests/test_i2c_dut.py` 3개(Icarus 필요).
 - Icarus가 없는 환경에서는 일부 테스트가 건너뛰거나 실패할 수 있다. 실패하면 환경 문제인지 코드 문제인지 구분해서 보고한다.
 - `sim` 패키지(`sim/runner.py`)가 없으면 `core/compile_gate.py` import가 실패한다. 프로젝트 루트에서 실행한다.

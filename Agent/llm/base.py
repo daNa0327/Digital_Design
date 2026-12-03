@@ -36,6 +36,7 @@ class LLMResponse:
     cached: bool = False                # 캐시에서 온 응답이면 True (호출 한도를 쓰지 않음)
     latency_s: float = 0.0
     finish_reason: str | None = None
+    finish_message: str | None = None   # 제공자가 준 종료 설명 (예: MALFORMED_FUNCTION_CALL일 때 시도한 호출). 진단용
 
     def to_dict(self) -> dict:
         return asdict(self)

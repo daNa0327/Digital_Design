@@ -182,3 +182,24 @@ def test_debug_loop는_기본으로_JSON_모드를_요청하고_기록한다():
     run = debug_loop(ws, ev, LLMClient(fake), max_steps=2)
     assert fake.calls and all(r.json_mode for r in fake.calls)
     assert run.to_dict()["json_mode"] is True
+
+
+def test_debug_loop는_버려진_빈_응답의_종료_설명을_남긴다():
+    from core.debug_loop import debug_loop
+    from core.debug_protocol import Evidence
+    from llm.base import LLMResponse
+
+    class Prov(FakeLLM):
+        def generate(self, request):
+            r = super().generate(request)
+            if not r.text:
+                r.finish_reason, r.finish_message = "MALFORMED_FUNCTION_CALL", "Malformed function call: read_rtl()"
+            return r
+
+    final = json.dumps({"thought": "d", "action": "final", "report": {
+        "verdict": "unknown", "summary": "s", "root_cause": "c", "evidence": [], "fix_proposal_ids": [], "confidence": "low"}})
+    ws = mk_ws()
+    run = debug_loop(ws, Evidence("a", "FAIL", "FAIL", [], 0, 1, 1, ws.list_files()), LLMClient(Prov(["", final])), max_steps=2)
+    st = run.to_dict()["steps"][0]
+    assert st["retry_reasons"] == ["MALFORMED_FUNCTION_CALL"] and st["retry_messages"] == ["Malformed function call: read_rtl()"]
+    assert st["finish_message"] is None

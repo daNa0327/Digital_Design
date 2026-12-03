@@ -12,6 +12,7 @@ import time
 from llm.base import (BillingRequired, DailyQuotaExceeded, LLMError, LLMProvider, LLMRequest, LLMResponse,
                       LLMTransientError, RateLimitError)
 
+FINISH_MESSAGE_KEEP = 500                     # 진단용 종료 설명은 앞부분만 남긴다
 _RETRY_IN = re.compile(r"retry in (\d+(?:\.\d+)?)\s*s", re.I)
 
 
@@ -47,15 +48,18 @@ class GeminiProvider(LLMProvider):
         except Exception as e:                         # SDK 오류를 우리 오류 계층으로 변환
             raise self._map_error(e) from e
         um = getattr(resp, "usage_metadata", None)
-        finish = None
+        finish = finish_msg = None
         cands = getattr(resp, "candidates", None) or []
         if cands:
             fr = getattr(cands[0], "finish_reason", None)
             finish = getattr(fr, "name", None) or (str(fr) if fr is not None else None)
+            fm = getattr(cands[0], "finish_message", None)
+            finish_msg = str(fm)[:FINISH_MESSAGE_KEEP] if fm else None
         return LLMResponse(text=getattr(resp, "text", None) or "", model=model,
                            input_tokens=getattr(um, "prompt_token_count", 0) or 0,
                            output_tokens=getattr(um, "candidates_token_count", 0) or 0,
-                           latency_s=time.monotonic() - started, finish_reason=finish)
+                           latency_s=time.monotonic() - started, finish_reason=finish,
+                           finish_message=finish_msg)
 
     @staticmethod
     def _map_error(e: Exception) -> LLMError:
