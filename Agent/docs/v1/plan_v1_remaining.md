@@ -69,17 +69,11 @@ LLM 호출이 거의 필요 없는 작업이 대부분이다. 각 단계는 pyte
 
 - `run_agent` end-to-end 확인에는 LLM 호출이 몇십 회 필요하다 (DUT 하나, 버그 1~2개).
 
-### 단계 3. RTL 수정 결정 (사용자)
-
-| # | 문제 | 처리 |
-|---|---|---|
-| 8-11 | UART RTL 설계 약점 3가지 (start 비트 재확인 없음, `rx` 동기화기 없음, `tx_start`를 tick에서만 봄) | held-out 측정이 끝났으므로 지금 결정할 수 있다. 고치면 골든·변형 카탈로그를 다시 맞추고 `run_eval`로 30/30 재확인. uart0·uart1 비교는 수정 전 골든 기준이라고 기록한다 |
-
-### 단계 4. Phase 8 마무리
+### 단계 3. Phase 8 마무리
 - `docs/v1/NOTES_ps8.md` 완성 (8-1 ~ 8-3 전체), 이전 NOTES와 `README.md` 갱신 (Verification Result에 위 표와 한계를 함께).
 - 트러블슈팅 보고서의 상태 갱신.
 
-### 단계 5. v1 완성 후 적용 사례
+### 단계 4. v1 완성 후 적용 사례
 | # | 문제 | 처리 |
 |---|---|---|
 | 0-5 | async FIFO `empty` 비대칭 | async FIFO용 self-checking TB를 만들고 `run_agent`로 재현·원인 분석·수정까지 진행해 실제 적용 사례로 문서화 |
@@ -101,9 +95,8 @@ LLM 호출이 거의 필요 없는 작업이 대부분이다. 각 단계는 pyte
 |---|---|---|---|
 | 1 | 단계 1 (8-35, 8-16, 1-5) | 0 | 반나절 |
 | 2 | 단계 2 (8-3) | `run_agent` 확인에 수십 회 | 3~5일 |
-| 3 | 단계 3 (UART RTL, 사용자 결정) | 0 | 사용자 일정 |
-| 4 | 단계 4 (NOTES·README) | 0 | 1일 |
-| 5 | 단계 5 (async FIFO 적용 사례) | 수십 회 | 1~2일 |
+| 3 | 단계 3 (NOTES·README) | 0 | 1일 |
+| 4 | 단계 4 (async FIFO 적용 사례) | 수십 회 | 1~2일 |
 
 ## 6. 진행 상황 (2026-12-02)
 
@@ -116,6 +109,5 @@ LLM 호출이 거의 필요 없는 작업이 대부분이다. 각 단계는 pyte
 | 2 | 8-28 보조 지표 `functional_located_rate` | ✅ |
 | 2 | 8-26 `tb_guide.md` | ✅ |
 | 2 | 실제 LLM으로 `run_agent` FAIL 케이스 확인 (`scripts/make_mutant_dut.py`): SPI B15 → 검증됨, 골든과 같은 수정 (LLM 4회). B09 → 가설, 재실행 "다른 위치" 경고 (28회, 정답 위치는 두 번 다 못 짚음). 확인 중 리포트 결함 발견·수정: Agent 근거를 "도구로 확인한 것"으로 표시하고 있었음 (실제 FAIL인 재시뮬레이션을 PASS라고 쓴 근거가 그대로 나감, 8-37) | ✅ (케이스당 1회, 정확도 측정 아님) |
-| 3 | 8-11 UART RTL 결정: **v1에서는 고치지 않고 한계로 기록** (v1 이후 사용자가 수정해 적용 사례로) | ✅ 결정 |
-| 4 | `NOTES_ps8.md` 완성, `NOTES_ps7.md` 후속 메모, `README.md` 재작성(결과·한계·`run_agent` 사용법), `CLAUDE.md` 갱신 → **Phase 8 / v1 완료** | ✅ |
-| 5 | async FIFO 적용 사례 | ⏳ 다음 |
+| 3 | `NOTES_ps8.md` 완성, `NOTES_ps7.md` 후속 메모, `README.md` 재작성(결과·한계·`run_agent` 사용법), `CLAUDE.md` 갱신 → **Phase 8 / v1 완료** | ✅ |
+| 4 | async FIFO 적용 사례 | ⏳ 다음 |

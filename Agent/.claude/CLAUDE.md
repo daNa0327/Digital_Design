@@ -25,7 +25,7 @@
 ## 3. 프로젝트 개요 (RVA v1, 완료)
 
 Agent 버전 로드맵(2026-12-03 사용자 결정, README 기준): **v1** Verilog RTL 기능 검증 자동화 → **v1.5** 반복 측정으로 변동 폭 확정 후 v1 동결 → **v2** SystemVerilog + UVM (직접 만든 Sync FIFO UVM → 직접 설계한 RV32I pipeline CPU + UVM, 실제 개발 버그와 비교, 2027 2학기 말 동결).
-v2.5, v3(PPA), v1.5 나머지 항목(JSON 모드, I2C 정확도, 여러 곳 수정 세트, UART 견고성 사례), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표와 v2 완료 기준 5개는 `README.md` "최종 목표" 절.
+v2.5, v3(PPA), v1.5 나머지 항목(JSON 모드, I2C 정확도, 여러 곳 수정 세트), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표와 v2 완료 기준 5개는 `README.md` "최종 목표" 절.
 
 ### 파이프라인
 RTL → RTL 분석 → TB 생성(선택) → 시뮬레이션 → 로그 분석 → 파형(VCD) 분석 → 실패 감지 → 원인 분석 → 수정 제안 → 수정 검증 → Regression → Report
@@ -41,7 +41,7 @@ scripts/  run_agent(실사용), run_eval, run_debug_eval, verify_fixes, run_dbg.
           compare_eval, make_baseline_report, make_rtl_summary, show_rtl
 dut/      sync_fifo/, spi/, uart/, i2c/ (각 rtl/, tb/, spec.md)
 bugs/     sync_fifo/bugs.json, spi/bugs.json, uart/bugs.json, i2c/bugs.json (변형 카탈로그)
-docs/     trouble_shooting_report.md(문제 72건, 전 버전 공통)
+docs/     trouble_shooting_report.md(문제 71건, 전 버전 공통)
 docs/v1/  NOTES_ps0.md ~ NOTES_ps8.md (Phase별 기록), plan_v1_remaining.md(v1 남은 일)
           (fix_design_ps8.md는 삭제, 커밋 bd83772에 남아 있음. 요약은 NOTES_ps8)
 docs/v1.5/ case_async_fifo.md(첫 적용 사례), NOTES_838.md(v1.5-1 여러 곳 수정 검증)
@@ -103,7 +103,6 @@ runs/     실행 결과(results.json, work/ 등)
 ### 확정된 사실
 - 평가 세트: sync_fifo(회귀), SPI(개발, 수정 근거), UART(held-out, 사용자 RTL 그대로), I2C(held-out, **RTL·TB·변형 모두 Claude 작성**이라 편향이 가장 큼). 사람 TB 기준선은 모두 xsim 30/30(sync_fifo 17/17), invalid 0. mutation score 100%는 TB를 변형 결과를 보고 보강한 뒤의 값이라 **낙관적**이다.
 - SPI 골든은 사용자 원본의 start 위상 버그를 고친 버전이다 (`Master_FSM`에서 `start_q <= start && (state == IDLE)`를 spi_clk negedge에 래치). `Slave.v`는 Claude가 TB 포트에 맞춰 썼고 사용자의 실제 Slave와 다를 수 있다.
-- **8-11 UART RTL 견고성 약점**(start 비트 재확인 없음, `rx` 2-FF 동기화기 없음, `tx_start`를 tick에서만 봄)은 **v1에서는 고치지 않고 한계로 기록한다** (2026-12-02 사용자 결정). 기능은 TB 조건에서 정상이다. 고치면 UART 골든·카탈로그·uart0/uart1 기준이 바뀐다. UART 적용 사례도 2026-12-03 범위 축소로 하지 않는다.
 - 실사용 `run_agent`: 입력 검사 → xsim(종료 크래시면 1회 재실행) → FAIL이면 Agent → 등급 리포트(가설이면 1회 재실행해 위치 일치 표시). 실제 LLM 확인은 SPI B15(검증됨), B09(가설, 재실행 불일치) 각 1회뿐이다. `run_agent.bat` 더블클릭 경로와 SPI 외 DUT는 실제 LLM으로 확인하지 않았다.
 - 리포트의 Agent 근거는 LLM이 쓴 설명이다 (8-37: B09에서 실제 FAIL을 PASS라고 쓴 근거가 나왔다). v1.5부터 `evidence_conflicts`가 `rerun_sim` 단계의 PASS/FAIL·불일치 수만 자동 대조해 다르면 ⚠️로 표시한다. 다른 서술은 대조하지 않는다.
 
