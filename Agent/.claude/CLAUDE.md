@@ -24,7 +24,8 @@
 
 ## 3. 프로젝트 개요 (RVA v1, 완료)
 
-Agent 버전 로드맵(확정): **v1** Verilog RTL 기능 검증 자동화 → v1.5 최적화 → **v2** SystemVerilog + UVM → v2.5 최적화 → v3 PPA(timing/power) 분석.
+Agent 버전 로드맵(2026-12-03 사용자 결정, README 기준): **v1** Verilog RTL 기능 검증 자동화 → **v1.5** 반복 측정으로 변동 폭 확정 후 v1 동결 → **v2** SystemVerilog + UVM (직접 만든 Sync FIFO UVM → 직접 설계한 RV32I pipeline CPU + UVM, 실제 개발 버그와 비교, 2027 2학기 말 동결).
+v2.5, v3(PPA), v1.5 나머지 항목(JSON 모드, I2C 정확도, 여러 곳 수정 세트, UART 견고성 사례), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표와 v2 완료 기준 5개는 `README.md` "최종 목표" 절.
 
 ### 파이프라인
 RTL → RTL 분석 → TB 생성(선택) → 시뮬레이션 → 로그 분석 → 파형(VCD) 분석 → 실패 감지 → 원인 분석 → 수정 제안 → 수정 검증 → Regression → Report
@@ -102,7 +103,7 @@ runs/     실행 결과(results.json, work/ 등)
 ### 확정된 사실
 - 평가 세트: sync_fifo(회귀), SPI(개발, 수정 근거), UART(held-out, 사용자 RTL 그대로), I2C(held-out, **RTL·TB·변형 모두 Claude 작성**이라 편향이 가장 큼). 사람 TB 기준선은 모두 xsim 30/30(sync_fifo 17/17), invalid 0. mutation score 100%는 TB를 변형 결과를 보고 보강한 뒤의 값이라 **낙관적**이다.
 - SPI 골든은 사용자 원본의 start 위상 버그를 고친 버전이다 (`Master_FSM`에서 `start_q <= start && (state == IDLE)`를 spi_clk negedge에 래치). `Slave.v`는 Claude가 TB 포트에 맞춰 썼고 사용자의 실제 Slave와 다를 수 있다.
-- **8-11 UART RTL 견고성 약점**(start 비트 재확인 없음, `rx` 2-FF 동기화기 없음, `tx_start`를 tick에서만 봄)은 **v1에서는 고치지 않고 한계로 기록한다** (2026-12-02 사용자 결정). 기능은 TB 조건에서 정상이다. 고치면 UART 골든·카탈로그·uart0/uart1 기준이 바뀐다. v1 이후 사용자가 직접 고치고 적용 사례로 쓴다.
+- **8-11 UART RTL 견고성 약점**(start 비트 재확인 없음, `rx` 2-FF 동기화기 없음, `tx_start`를 tick에서만 봄)은 **v1에서는 고치지 않고 한계로 기록한다** (2026-12-02 사용자 결정). 기능은 TB 조건에서 정상이다. 고치면 UART 골든·카탈로그·uart0/uart1 기준이 바뀐다. UART 적용 사례도 2026-12-03 범위 축소로 하지 않는다.
 - 실사용 `run_agent`: 입력 검사 → xsim(종료 크래시면 1회 재실행) → FAIL이면 Agent → 등급 리포트(가설이면 1회 재실행해 위치 일치 표시). 실제 LLM 확인은 SPI B15(검증됨), B09(가설, 재실행 불일치) 각 1회뿐이다. `run_agent.bat` 더블클릭 경로와 SPI 외 DUT는 실제 LLM으로 확인하지 않았다.
 - 리포트의 Agent 근거는 LLM이 쓴 설명이다 (8-37: B09에서 실제 FAIL을 PASS라고 쓴 근거가 나왔다). v1.5부터 `evidence_conflicts`가 `rerun_sim` 단계의 PASS/FAIL·불일치 수만 자동 대조해 다르면 ⚠️로 표시한다. 다른 서술은 대조하지 않는다.
 
@@ -114,9 +115,10 @@ runs/     실행 결과(results.json, work/ 등)
 ### 다음 (순서)
 1. ~~async FIFO 적용 사례 (0-5)~~ ✅ 2026-12-02: Agent가 `fifo_ctrl.v:84` 지목(가설), 사용자가 직접 수정해 PASS (`docs/v1.5/case_async_fifo.md`).
    → ~~v1.5 첫 항목 8-38~~ ✅ 2026-12-02: `rerun_sim(proposal_ids)` 조합 적용 + COMPILE_ERROR 메시지 전달 + F5·`check_fix` 조합 기준 + 규칙 7. async 수정 전 RTL 3/3 검증됨, sync_fifo 회귀 v15a exact 15/17·still_fail 0 (`docs/v1.5/NOTES_838.md`). **평가 프롬프트와 `check_fix` 정의가 바뀌어 v1 측정과 같은 조건이 아니다.**
-2. UART 견고성 약점 수정 (8-11, 사용자) → TB에 글리치·1클럭 펄스 체크 추가 → 적용 사례.
-3. v1.5: 반복 측정으로 변동 크기 측정(8-29), ~~Agent 근거와 도구 결과 자동 대조(8-37)~~ ✅, LLM TB 분포(6-6), 큰 VCD(3-2).
-4. v2: SystemVerilog + UVM. SVA가 실패 시각·신호를 직접 주면 파형 도구 미사용 문제를 구조적으로 해결할 수 있는지 확인.
+2. v1.5: 반복 측정으로 변동 폭 측정(8-29, SPI 3회 `v15s1~3`, 하루 1회) → `docs/v1.5/NOTES_variance.md` → **v1 동결**. 동결 전 정리 작업(`plan_improvement.md` 7번, LLM 0)은 해도 된다. ~~근거 자동 대조(8-37)~~ ✅
+3. v2 준비: xsim UVM 예제 확인(`-L uvm`, `UVM_ERROR` 로그, coverage 리포트 도구)을 먼저 한다. 이 PC에서 확인한 적 없음.
+4. v2: Sync FIFO UVM(사용자 작성)에 연결 → RV32I CPU + UVM. **CPU 개발 중 버그를 처음부터 기록**한다(증상, 처음 실패한 테스트, 원인 파일·행, 수정 커밋, 버그 직전 커밋). 완료 기준 3번(실제 버그와 비교)이 이 기록에 달려 있다.
+   - 열린 질문: v2 범위에 SVA가 명시돼 있지 않다. "SVA로 파형 도구 미사용 문제를 푸는가" 가설을 넣을지는 사용자 결정.
 
 ---
 
