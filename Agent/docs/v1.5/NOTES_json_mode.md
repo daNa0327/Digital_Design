@@ -70,3 +70,16 @@ sync_fifo 17케이스 1회 (`run_dbg.ps1 -Dut sync_fifo -Label v15j`), 비교 �
 `MALFORMED_FUNCTION_CALL`의 실제 내용을 보려고 Gemini 응답의 `finish_message`(앞 500자)를 `LLMResponse.finish_message`로 받고,
 각 단계 기록(`steps[]`)에 `finish_message`, 버려진 빈 응답의 `retry_messages`로 남긴다. 프롬프트·호출 설정은 그대로다.
 SDK `Candidate`에 이 필드가 있는 것은 확인했지만, 무료 티어가 실제로 내용을 채우는지는 SPI v15s1에서 처음 확인한다. 전체 `pytest -q` 669개.
+
+## 6. SPI에서의 확인 (v15s1, 2026-12-03, 변동 폭 측정 1회차를 겸함)
+
+| 지표 | v1 spi4 (JSON 모드 없음, 평가 프롬프트도 다름) | v15s1 |
+|---|---|---|
+| 단계 종료 사유 MALFORMED | 65 | 13 |
+| 빈 응답 재시도 | 62 | 10 |
+| 형식 오류 | 23 | 4 |
+| no_report (형식 오류 등으로 보고서 없음) | 4 | 0 |
+| LLM 호출 | 327 | 265 |
+
+- sync_fifo와 같은 방향으로 크게 줄었다. 조건이 JSON 모드 하나만 다른 비교가 아니므로(8-38 프롬프트 변경 포함) 크기는 참고로만 본다.
+- **종료 설명(`finish_message`)은 무료 티어에서 비어 온다.** v15s1의 MALFORMED 13단계와 버린 빈 응답 10회 모두 `None`. 그래서 함수 호출 시도의 실제 내용은 여전히 직접 확인하지 못했다 (가설 그대로). 저장 코드는 해가 없어 그대로 둔다.
