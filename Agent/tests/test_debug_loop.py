@@ -155,7 +155,7 @@ def test_unknown_보고서는_근거없이_수락(ws):
 def test_단계를_다_쓰면_max_steps(ws):
     """도구만 계속 부르면 max_steps에서 끝나고 보고서는 None이다. 억지로 만들어 내지 않는다."""
     resp = [tool("read_rtl", file="rtl/a.v", start_line=i) for i in range(1, 6)]
-    r, fake = run(ws, resp, max_steps=3)
+    r, fake = run(ws, resp, max_steps=3, max_free_rereads=0)    # 같은 파일 재읽기 무료(v1.5)는 따로 검증
     assert r.status == "max_steps" and r.report is None and r.n_steps == 3 and len(fake.calls) == 3
 
 
@@ -373,7 +373,7 @@ def test_평탄한_propose_fix_호출은_단계를_잃지_않고_집계된다(ws
 def test_형식_오류는_조사_단계를_쓰지_않는다(ws):
     """형식 오류 뒤에도 남은 단계가 그대로다. max_steps=2에서 형식 오류 1번 + 도구 2번을 할 수 있다."""
     r, fake = run(ws, ["bad", tool("read_rtl", file="rtl/a.v"), tool("read_rtl", file="rtl/a.v", start_line=2)],
-                  max_steps=2)
+                  max_steps=2, max_free_rereads=0)
     assert "[2 step(s) left" in fake.calls[0].prompt and "[2 step(s) left" in fake.calls[1].prompt
     assert r.n_tool_calls == 2 and r.status == "max_steps" and len(fake.calls) == 3
 
@@ -431,3 +431,56 @@ def test_확인_수단이_없는_모드에서는_타이밍_게이트를_걸지_�
     """VCD도 rerun_sim도 없으면 확인할 방법이 없으니 거부하지 않는다 (이전 측정 조건 유지)."""
     r, _ = run(ws, [tool("read_rtl", file="rtl/a.v"), final(root_cause=TIMING)])
     assert r.status == "final" and r.rejected_reports == 0
+
+
+# ---------------------------------------------------------------------------------------------
+# v1.5: 첫 메시지 파형을 타이밍 근거로 인정 / 이미 읽은 줄 재읽기는 단계로 세지 않음
+# ---------------------------------------------------------------------------------------------
+WAVE = ("Waveform up to the first failures (last value changes at or before the failure time, binary; "
+        "signal matched from the check name):\n  tb.dut.done  (check done_rise_timeout failed at 100 ps): 0ps=0, 50ps=1")
+
+
+def test_waveform_leaves는_첫_메시지_파형의_신호_leaf를_뽑는다():
+    from core.debug_loop import mentions_any, waveform_leaves
+    assert waveform_leaves(WAVE) == {"done"} and waveform_leaves("") == set()
+    assert mentions_any({"summary": "done is high", "root_cause": ""}, {"done"})
+    assert not mentions_any({"summary": "undone work", "root_cause": ""}, {"done"})   # 단어 경계
+
+
+def test_첫_메시지에_받은_신호의_타이밍_주장은_게이트를_통과한다():
+    w = _sim_ws()
+    e = ev(w)
+    e.waveform = WAVE
+    fake = FakeLLM([tool("read_rtl", file="rtl/a.v"), final(root_cause=TIMING)])
+    r = debug_loop(w, e, LLMClient(fake))
+    assert r.status == "final" and r.timing_gate_rejections == 0
+
+
+def test_첫_메시지_파형에_없는_신호의_타이밍_주장은_그대로_거부한다():
+    w = _sim_ws()
+    e = ev(w)
+    e.waveform = WAVE.replace("tb.dut.done", "tb.dut.busy")
+    fake = FakeLLM([tool("read_rtl", file="rtl/a.v"), final(root_cause=TIMING), final(root_cause=TIMING)])
+    r = debug_loop(w, e, LLMClient(fake))
+    assert r.status == "final" and r.timing_gate_rejections == 1
+
+
+def test_이미_읽은_줄을_다시_읽으면_단계로_세지_않는다(ws):
+    """max_steps=2: 전체 읽기(1) → 일부 재읽기(무료) → 새 도구(2) → 보고서. 재읽기가 단계였다면 보고서 전에 끝난다."""
+    r, fake = run(ws, [tool("read_rtl", file="rtl/a.v"), tool("read_rtl", file="rtl/a.v", start_line=5, end_line=10),
+                       final()], max_steps=2)
+    assert r.status == "final" and r.free_rereads == 1
+    assert "단계로 세지 않음" in r.steps[1].note and "이미 받았다" in fake.calls[2].prompt
+    assert "[1 step(s) left" in fake.calls[2].prompt
+
+
+def test_새_줄이_섞인_읽기는_단계로_센다(ws):
+    r, _ = run(ws, [tool("read_rtl", file="rtl/a.v", start_line=1, end_line=5),
+                    tool("read_rtl", file="rtl/a.v", start_line=3, end_line=8), final()], max_steps=2)
+    assert r.free_rereads == 0 and r.status == "max_steps"
+
+
+def test_무료_재읽기는_케이스당_상한이_있다(ws):
+    reads = [tool("read_rtl", file="rtl/a.v", start_line=1, end_line=i) for i in (10, 9, 8, 7, 6)]
+    r, _ = run(ws, reads + [final()], max_steps=3, max_free_rereads=2)
+    assert r.free_rereads == 2 and r.status == "max_steps"      # 1(단계) + 2(무료) + 2(단계) = 3단계 소진
