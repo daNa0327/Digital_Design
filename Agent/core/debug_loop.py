@@ -53,6 +53,20 @@ def timing_claim(report: dict[str, Any]) -> str | None:
     return m.group(0) if m else None
 
 
+_WAVE_LINE = re.compile(r"^\s+(\S+)\s+\(check ", re.M)
+
+
+def waveform_leaves(waveform: str) -> set[str]:
+    """v1.5: 첫 메시지 파형(F2b, debug_tools.initial_waveform)에 실린 신호의 leaf 이름들."""
+    return {name.rsplit(".", 1)[-1] for name in _WAVE_LINE.findall(waveform or "")}
+
+
+def mentions_any(report: dict[str, Any], names: set[str]) -> bool:
+    """보고서 summary/root_cause가 이 신호 이름 중 하나를 단어로 언급하는가."""
+    text = f"{report.get('summary') or ''} {report.get('root_cause') or ''}"
+    return any(re.search(rf"\b{re.escape(n)}\b", text) for n in names)
+
+
 STATUSES = ("final", "max_steps", "format_errors", "quota", "budget", "llm_error")
 
 
@@ -91,6 +105,7 @@ class DebugRun:
     prompt_sha: str = ""             # 시스템 프롬프트(규약 + 도구 명세)의 해시. 어떤 프롬프트로 얻은 결과인지 구분
     stripped_fix_ids: list[Any] = field(default_factory=list)
     json_mode: bool = False           # v1.5: LLM 응답을 JSON 모드로 받았는지 (측정 조건 구분)
+    free_rereads: int = 0             # v1.5: 이미 받은 줄만 돌려준 read_rtl/read_tb라 단계로 세지 않은 횟수
     timing_gate_rejections: int = 0   # F3b: 근거 없는 타이밍 주장으로 거부한 횟수 (0 또는 1)   # F5: rerun_sim PASS가 아니라 보고서에서 뺀 수정안 id
 
     @property
@@ -114,6 +129,7 @@ class DebugRun:
             "proposals": self.proposals,
             "prompt_sha": self.prompt_sha, "json_mode": self.json_mode, "initial_message": self.initial_message,
             "stripped_fix_ids": self.stripped_fix_ids, "timing_gate_rejections": self.timing_gate_rejections,
+            "free_rereads": self.free_rereads,
         }
 
 
@@ -168,6 +184,7 @@ def strip_unverified_fixes(report: dict[str, Any], ws: DebugWorkspace) -> tuple[
 def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 10,
                max_format_errors: int = 3, max_free_turns: int = 3, model: str | None = None, temperature: float = 0.0,
                max_output_tokens: int | None = 1500, empty_retries: int = 2, json_mode: bool = True,
+               max_free_rereads: int = 3,
                on_step: Callable[[StepLog], None] | None = None, korean: bool = False) -> DebugRun:
     system = build_system_prompt(tool_specs(ws), korean=korean)
     initial = build_initial_message(evidence)
@@ -176,6 +193,8 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
     tool_steps: set[int] = set()
     tools_used: set[str] = set()
     timing_gate_used = False                  # F3b: 타이밍 주장 거부는 케이스당 1회
+    wave_leaves = waveform_leaves(evidence.waveform)   # 첫 메시지에 이미 준 파형의 신호
+    shown: dict[tuple[str, str], set[int]] = {}        # (도구, 파일) -> 이미 돌려준 줄 번호
     seen_calls: dict[str, int] = {}
     consecutive_fmt = 0
     rtl_names = sorted(ws.rtl)
@@ -189,7 +208,7 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
 
     used = 0                                  # 쓴 조사 단계 (도구 호출)
     step = 0                                  # 턴 번호. evidence가 인용하는 번호라 형식 오류 턴도 번호를 받는다
-    while used < max_steps and step < max_steps + max_free_turns:
+    while used < max_steps and step < max_steps + max_free_turns + run.free_rereads:
         step += 1
         prompt = build_prompt(initial, run.turns, max_steps - used)
         retries, retry_reasons, retry_messages = 0, [], []
@@ -257,11 +276,22 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
                 seen_calls[key] = step
             tool_steps.add(step)
             tools_used.add(act.tool)
-            used += 1
+            # v1.5: 이미 돌려준 줄만 다시 읽은 호출은 단계로 세지 않는다 (케이스당 max_free_rereads회까지).
+            # 내용은 이미 대화에 있으므로 새 증거가 아니다. SPI 3회에서 read_rtl의 21%가 같은 파일 재읽기였다.
+            notes = ["평탄한 호출을 tool 호출로 정규화"] if act.normalized else []
+            got = {ln["n"] for ln in result.get("lines", [])} if act.tool in ("read_rtl", "read_tb") else set()
+            seen_lines = shown.setdefault((act.tool, str(act.args.get("file"))), set()) if got else set()
+            if got and got <= seen_lines and run.free_rereads < max_free_rereads:
+                run.free_rereads += 1
+                notes.append("이미 읽은 줄이라 단계로 세지 않음")
+                result = {"note": "이 줄들은 앞 단계에서 이미 받았다 (단계로 세지 않음). 대화에 있는 내용을 쓰라.", **result}
+            else:
+                used += 1
+            seen_lines |= got
             if act.normalized:
                 run.normalized_calls += 1
             record(StepLog(step, "tool", act.tool, act.args,
-                           note="평탄한 호출을 tool 호출로 정규화" if act.normalized else "", cached=resp.cached, finish_reason=resp.finish_reason,
+                           note="; ".join(notes), cached=resp.cached, finish_reason=resp.finish_reason,
                            retries=retries, retry_reasons=retry_reasons,
                            retry_messages=retry_messages, finish_message=resp.finish_message),
                    _compact({"thought": act.thought, "action": "tool", "tool": act.tool, "args": act.args}),
@@ -273,7 +303,10 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
         if not problems:
             problems = semantic_problems(act.report, ws, tool_steps)
         claim = timing_claim(act.report) if not problems else None
+        # v1.5: 주장하는 신호의 파형을 첫 메시지(F2b)에서 이미 받았으면 그 파형을 근거로 인정한다.
+        # SPI 3회에서 B30이 정답 위치를 3번 짚고도, 첫 메시지에 spi_clk 파형이 있는데 이 게이트에 거부됐다.
         if (claim and not timing_gate_used and not (tools_used & TIMING_EVIDENCE_TOOLS)
+                and not mentions_any(act.report, wave_leaves)
                 and (ws.vcd is not None or ws.sim is not None)):
             timing_gate_used = True
             run.timing_gate_rejections += 1
