@@ -487,7 +487,7 @@ def test_무료_재읽기는_케이스당_상한이_있다(ws):
 
 
 # ---------------------------------------------------------------------------------------------
-# v1.5 수정 ②: 인자 복구, 인자 없는 호출은 무료, rerun FAIL 위치와 근거 모순은 1회 되돌림
+# v1.5 수정 ②: 인자 복구, 인자 없는 호출은 무료, 근거 모순은 1회 되돌림 (②-3 rerun FAIL 위치 차단은 뺐다)
 # ---------------------------------------------------------------------------------------------
 def test_args_밖에_쓴_인자를_받아들인다():
     from core.debug_protocol import parse_action
@@ -514,20 +514,11 @@ def _fail_ws():
     return w
 
 
-def test_rerun_FAIL한_수정안_위치를_보고하면_한_번_되돌린다():
-    w = _fail_ws()
-    rep = final(location={"file": "rtl/a.v", "line": 3}, evidence=[{"step": 2, "observation": "it failed"}])
-    r, fake = run(w, [tool("propose_fix", file="rtl/a.v", find="line3", replace="line3x"),
-                      tool("rerun_sim", proposal_id=1), rep, rep])
-    assert r.status == "final" and r.failed_fix_rejections == 1 and r.rejected_reports == 1
-    assert "PASS하지 못했다(FAIL)" in fake.calls[3].prompt
-
-
 def test_근거가_rerun_결과와_다르면_한_번_되돌린다():
     w = _fail_ws()
     bad = final(location={"file": "rtl/a.v", "line": 8}, evidence=[{"step": 2, "observation": "rerun_sim PASSED"}])
     good = final(location={"file": "rtl/a.v", "line": 8}, evidence=[{"step": 2, "observation": "rerun_sim failed"}])
     r, fake = run(w, [tool("propose_fix", file="rtl/a.v", find="line3", replace="line3x"),
                       tool("rerun_sim", proposal_id=1), bad, good])
-    assert r.status == "final" and r.evidence_rejections == 1 and r.failed_fix_rejections == 0
+    assert r.status == "final" and r.evidence_rejections == 1 and r.rejected_reports == 1
     assert "step 2의 실제 결과는 FAIL" in fake.calls[3].prompt

@@ -398,10 +398,10 @@ def test_재시뮬_FAIL한_수정안을_보고하면_빠지고_기록된다(env)
     flow = [tool("propose_fix", file="rtl/a.v", find="assign y = ~x;", replace="assign y = ~~x;"),
             tool("rerun_sim", proposal_id=1),
             final("rtl/a.v", 2, ids=[1]),
-            final("rtl/a.v", 2, ids=[1])]       # v1.5 ②-3: FAIL한 위치 보고는 1회 되돌리고, 다시 보내면 받는다
+            tool("read_rtl", file="rtl/b.v"),
+            final("rtl/b.v", 2)]
     rep, _ = go(env, flow, sim_tool=True, verify_fixes=True)
     c1 = rep.cases[0]
-    assert c1.run["failed_fix_rejections"] == 1
     assert c1.run["report"]["fix_proposal_ids"] == [] and c1.run["stripped_fix_ids"] == [1]
     assert c1.fix["category"] == "no_fix"
     assert summarize_cases(rep.cases)["stripped_fix_cases"] == ["B01"]

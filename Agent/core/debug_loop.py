@@ -109,21 +109,6 @@ def evidence_conflicts(run: dict) -> dict[int, str]:
     return out
 
 
-def failed_fix_at(report: dict[str, Any], ws: DebugWorkspace, near: int = 2) -> tuple[int, str] | None:
-    """v1.5 ②-3: 보고 위치(±near줄)의 수정안이 rerun_sim에 들어간 조합이 모두 PASS가 아니면 (id, 결과)."""
-    loc = report.get("location") or {}
-    if report.get("verdict") != "rtl_bug" or not isinstance(loc.get("line"), int):
-        return None
-    for p in ws.proposals:
-        if p.file != loc.get("file") or abs(p.line - loc["line"]) > near:
-            continue
-        res = [r.get("status") for k, r in ws.sim_results.items()
-               if p.id in (k if isinstance(k, tuple) else (k,))]
-        if res and "PASS" not in res:
-            return p.id, "/".join(sorted(set(str(x) for x in res)))
-    return None
-
-
 STATUSES = ("final", "max_steps", "format_errors", "quota", "budget", "llm_error")
 
 
@@ -164,7 +149,6 @@ class DebugRun:
     json_mode: bool = False           # v1.5: LLM 응답을 JSON 모드로 받았는지 (측정 조건 구분)
     free_rereads: int = 0             # v1.5: 이미 받은 줄만 돌려준 read_rtl/read_tb라 단계로 세지 않은 횟수
     missing_arg_turns: int = 0        # v1.5 ②-1: 필수 인자 없는 도구 호출 (형식 오류처럼 단계로 세지 않음)
-    failed_fix_rejections: int = 0    # v1.5 ②-3: rerun FAIL한 수정안 위치를 그대로 보고해 거부한 횟수 (0 또는 1)
     evidence_rejections: int = 0      # v1.5 ②-5: 근거가 rerun_sim 실제 결과와 달라 거부한 횟수 (0 또는 1)
     timing_gate_rejections: int = 0   # F3b: 근거 없는 타이밍 주장으로 거부한 횟수 (0 또는 1)   # F5: rerun_sim PASS가 아니라 보고서에서 뺀 수정안 id
 
@@ -190,7 +174,7 @@ class DebugRun:
             "prompt_sha": self.prompt_sha, "json_mode": self.json_mode, "initial_message": self.initial_message,
             "stripped_fix_ids": self.stripped_fix_ids, "timing_gate_rejections": self.timing_gate_rejections,
             "free_rereads": self.free_rereads, "missing_arg_turns": self.missing_arg_turns,
-            "failed_fix_rejections": self.failed_fix_rejections, "evidence_rejections": self.evidence_rejections,
+            "evidence_rejections": self.evidence_rejections,
         }
 
 
@@ -254,7 +238,6 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
     tool_steps: set[int] = set()
     tools_used: set[str] = set()
     timing_gate_used = False                  # F3b: 타이밍 주장 거부는 케이스당 1회
-    failed_fix_gate_used = False              # v1.5 ②-3
     evidence_gate_used = False                # v1.5 ②-5
     wave_leaves = waveform_leaves(evidence.waveform)   # 첫 메시지에 이미 준 파형의 신호
     shown: dict[tuple[str, str], set[int]] = {}        # (도구, 파일) -> 이미 돌려준 줄 번호
@@ -403,14 +386,6 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
                 problems = ["근거가 rerun_sim 실제 결과와 다르다: " +
                             ", ".join(f"step {k}의 실제 결과는 {v}" for k, v in sorted(bad.items())) +
                             ". 실제 결과에 맞게 근거와 결론을 고쳐 다시 보내라."]
-        if not problems and not failed_fix_gate_used:
-            # v1.5 ②-3: 보고 위치의 수정안이 rerun_sim에서 PASS하지 못했으면 1회 되돌린다 (B09 유형).
-            hit = failed_fix_at(act.report, ws)
-            if hit:
-                failed_fix_gate_used = True
-                run.failed_fix_rejections += 1
-                problems = [f"보고한 위치의 수정안 #{hit[0]}는 rerun_sim에서 PASS하지 못했다({hit[1]}). 같은 신호에 값을 넣는 "
-                            "다른 줄이나 다른 원인을 검토하라. 그래도 이 위치가 맞다고 판단하면 같은 결론을 다시 보내도 된다."]
         if problems:
             run.rejected_reports += 1
             note = "; ".join(problems)
