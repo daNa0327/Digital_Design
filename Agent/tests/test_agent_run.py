@@ -247,8 +247,7 @@ def test_리포트에_근거_불일치_경고가_실린다(dut):
            "evidence": [{"step": 2, "observation": "rerun_sim resulted in a PASS"}], "fix_proposal_ids": [],
            "confidence": "high"}
     flow = [tool("propose_fix", file="rtl/a.v", find="assign y = ~x;", replace="assign y = ~~x;"),
-            tool("rerun_sim", proposal_id=1),
-            json.dumps({"thought": "d", "action": "final", "report": rep})]
+            tool("rerun_sim", proposal_id=1)] +         [json.dumps({"thought": "d", "action": "final", "report": rep})] * 3   # v1.5 ②-5, ②-3 게이트가 1회씩 되돌린다
     res, _ = go(dut, flow, rerun_hypothesis=False)
     md = render_report(res)
     assert "step 2: rerun_sim resulted in a PASS — ⚠️ **실제 도구 결과와 다름 (실제: FAIL, 불일치 1)**" in md

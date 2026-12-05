@@ -67,6 +67,63 @@ def mentions_any(report: dict[str, Any], names: set[str]) -> bool:
     return any(re.search(rf"\b{re.escape(n)}\b", text) for n in names)
 
 
+# 근거 대조 (8-37, agent_run에서 옮김). v1.5 ②-5부터 보고서 검사에도 쓴다.
+_STATUS_WORDS = [(re.compile(r"\bcompile[_ ]error\b|\bfailed to compile\b", re.I), "COMPILE_ERROR"),
+                 (re.compile(r"\belab[_ ]error\b", re.I), "ELAB_ERROR"),
+                 (re.compile(r"\bpass(?:ed|es)?\b", re.I), "PASS"),
+                 (re.compile(r"\bfail(?:ed|s|ure)?\b", re.I), "FAIL")]
+_NEGATION = re.compile(r"\bnot\b|n't\b|\bnever\b|\bno longer\b|\binstead of\b", re.I)
+_MISMATCH = re.compile(r"\b(\d+)\s+mismatch", re.I)
+
+
+def evidence_conflicts(run: dict) -> dict[int, str]:
+    """8-37: 근거 문장이 인용한 rerun_sim 단계의 실제 결과(상태, 불일치 수)와 다르면 {단계: 실제 결과}.
+
+    판별이 확실한 것만 본다: 상태 단어가 한 종류만 있고 부정어가 없을 때의 상태, "N mismatches"의 N.
+    자유 서술(신호 값 해석 등)은 대조하지 않는다. 애매하면 표시하지 않는다 (잘못된 경고보다 놓치는 쪽).
+    """
+    sims: dict[int, dict] = {}
+    for t in run.get("turns", []):
+        try:
+            act, obs = json.loads(t["assistant"]), json.loads(t["observation"])
+        except (ValueError, TypeError, KeyError):
+            continue
+        if isinstance(act, dict) and isinstance(obs, dict) and act.get("tool") == "rerun_sim" and "status" in obs:
+            sims[t["step"]] = obs
+    out: dict[int, str] = {}
+    for e in ((run.get("report") or {}).get("evidence") or []):
+        obs = sims.get(e.get("step")) if isinstance(e, dict) else None
+        if obs is None:
+            continue
+        text = str(e.get("observation") or "")
+        claimed = {st for rx, st in _STATUS_WORDS if rx.search(text)}
+        if "COMPILE_ERROR" in claimed or "ELAB_ERROR" in claimed:
+            claimed -= {"FAIL"}                 # "compile error"와 "failed to compile"은 FAIL 주장이 아니다
+        wrong = len(claimed) == 1 and not _NEGATION.search(text) and claimed != {obs["status"]}
+        m = _MISMATCH.search(text)
+        if m and obs.get("mismatches") is not None and int(m.group(1)) != obs["mismatches"]:
+            wrong = True
+        if wrong:
+            mm = f", 불일치 {obs['mismatches']}" if obs.get("mismatches") is not None else ""
+            out[e["step"]] = f"{obs['status']}{mm}"
+    return out
+
+
+def failed_fix_at(report: dict[str, Any], ws: DebugWorkspace, near: int = 2) -> tuple[int, str] | None:
+    """v1.5 ②-3: 보고 위치(±near줄)의 수정안이 rerun_sim에 들어간 조합이 모두 PASS가 아니면 (id, 결과)."""
+    loc = report.get("location") or {}
+    if report.get("verdict") != "rtl_bug" or not isinstance(loc.get("line"), int):
+        return None
+    for p in ws.proposals:
+        if p.file != loc.get("file") or abs(p.line - loc["line"]) > near:
+            continue
+        res = [r.get("status") for k, r in ws.sim_results.items()
+               if p.id in (k if isinstance(k, tuple) else (k,))]
+        if res and "PASS" not in res:
+            return p.id, "/".join(sorted(set(str(x) for x in res)))
+    return None
+
+
 STATUSES = ("final", "max_steps", "format_errors", "quota", "budget", "llm_error")
 
 
@@ -106,6 +163,9 @@ class DebugRun:
     stripped_fix_ids: list[Any] = field(default_factory=list)
     json_mode: bool = False           # v1.5: LLM 응답을 JSON 모드로 받았는지 (측정 조건 구분)
     free_rereads: int = 0             # v1.5: 이미 받은 줄만 돌려준 read_rtl/read_tb라 단계로 세지 않은 횟수
+    missing_arg_turns: int = 0        # v1.5 ②-1: 필수 인자 없는 도구 호출 (형식 오류처럼 단계로 세지 않음)
+    failed_fix_rejections: int = 0    # v1.5 ②-3: rerun FAIL한 수정안 위치를 그대로 보고해 거부한 횟수 (0 또는 1)
+    evidence_rejections: int = 0      # v1.5 ②-5: 근거가 rerun_sim 실제 결과와 달라 거부한 횟수 (0 또는 1)
     timing_gate_rejections: int = 0   # F3b: 근거 없는 타이밍 주장으로 거부한 횟수 (0 또는 1)   # F5: rerun_sim PASS가 아니라 보고서에서 뺀 수정안 id
 
     @property
@@ -129,7 +189,8 @@ class DebugRun:
             "proposals": self.proposals,
             "prompt_sha": self.prompt_sha, "json_mode": self.json_mode, "initial_message": self.initial_message,
             "stripped_fix_ids": self.stripped_fix_ids, "timing_gate_rejections": self.timing_gate_rejections,
-            "free_rereads": self.free_rereads,
+            "free_rereads": self.free_rereads, "missing_arg_turns": self.missing_arg_turns,
+            "failed_fix_rejections": self.failed_fix_rejections, "evidence_rejections": self.evidence_rejections,
         }
 
 
@@ -193,6 +254,8 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
     tool_steps: set[int] = set()
     tools_used: set[str] = set()
     timing_gate_used = False                  # F3b: 타이밍 주장 거부는 케이스당 1회
+    failed_fix_gate_used = False              # v1.5 ②-3
+    evidence_gate_used = False                # v1.5 ②-5
     wave_leaves = waveform_leaves(evidence.waveform)   # 첫 메시지에 이미 준 파형의 신호
     shown: dict[tuple[str, str], set[int]] = {}        # (도구, 파일) -> 이미 돌려준 줄 번호
     seen_calls: dict[str, int] = {}
@@ -269,6 +332,23 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
         if act.kind == "tool":
             key = json.dumps([act.tool, act.args], sort_keys=True, ensure_ascii=False)
             result = dispatch_debug(ws, act.tool, act.args)
+            if str(result.get("error", "")).startswith("필수 인자가 없음"):
+                # v1.5 ②-1: 인자 없는 호출은 조사가 아니라 형식 문제다. 단계로 세지 않고 원문을 남긴다.
+                run.format_errors += 1
+                run.missing_arg_turns += 1
+                consecutive_fmt += 1
+                record(StepLog(step, "format_error", act.tool, act.args, note=f"{result['error']} (원문 보존)",
+                               cached=resp.cached, finish_reason=resp.finish_reason, retries=retries,
+                               retry_reasons=retry_reasons, retry_messages=retry_messages,
+                               finish_message=resp.finish_message),
+                       resp.text.strip()[:FORMAT_ERROR_KEEP],
+                       json.dumps({"error": f"FORMAT ERROR: {result['error']}. 인자는 \"args\" 객체 안에 넣어라 "
+                                            '(예: {"action": "tool", "tool": "read_rtl", "args": {"file": "rtl/x.v"}}).'},
+                                  ensure_ascii=False))
+                if consecutive_fmt >= max_format_errors:
+                    run.status, run.error = "format_errors", f"형식 오류 {consecutive_fmt}회 연속"
+                    break
+                continue
             if key in seen_calls:
                 result = {"note": f"step {seen_calls[key]}에서 같은 도구를 같은 인자로 이미 호출했다. "
                                   "새로운 증거를 찾거나 결론을 내려라.", **result}
@@ -313,6 +393,24 @@ def debug_loop(ws: DebugWorkspace, evidence: Evidence, client, max_steps: int = 
             problems = [f'타이밍 주장("{claim}")을 파형이나 재시뮬레이션으로 확인하지 않았다. 그 신호에 값을 넣는 모든 '
                         "상태를 search_rtl로 찾고, read_vcd_signal/sample_signals 또는 rerun_sim으로 실제 타이밍을 "
                         "확인한 뒤 보고하라 (확인 결과 주장이 맞으면 같은 결론을 다시 보내도 된다)."]
+        if not problems and not evidence_gate_used:
+            # v1.5 ②-5: 근거가 인용한 rerun_sim 단계의 실제 결과와 다르면 1회 되돌린다 (8-37 B09: FAIL을 PASS라고 씀).
+            bad = evidence_conflicts({"report": act.report, "turns": [
+                {"step": t.step, "assistant": t.assistant, "observation": t.observation} for t in run.turns]})
+            if bad:
+                evidence_gate_used = True
+                run.evidence_rejections += 1
+                problems = ["근거가 rerun_sim 실제 결과와 다르다: " +
+                            ", ".join(f"step {k}의 실제 결과는 {v}" for k, v in sorted(bad.items())) +
+                            ". 실제 결과에 맞게 근거와 결론을 고쳐 다시 보내라."]
+        if not problems and not failed_fix_gate_used:
+            # v1.5 ②-3: 보고 위치의 수정안이 rerun_sim에서 PASS하지 못했으면 1회 되돌린다 (B09 유형).
+            hit = failed_fix_at(act.report, ws)
+            if hit:
+                failed_fix_gate_used = True
+                run.failed_fix_rejections += 1
+                problems = [f"보고한 위치의 수정안 #{hit[0]}는 rerun_sim에서 PASS하지 못했다({hit[1]}). 같은 신호에 값을 넣는 "
+                            "다른 줄이나 다른 원인을 검토하라. 그래도 이 위치가 맞다고 판단하면 같은 결론을 다시 보내도 된다."]
         if problems:
             run.rejected_reports += 1
             note = "; ".join(problems)
