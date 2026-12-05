@@ -4,11 +4,13 @@
 # Usage (from anywhere):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_dbg.ps1 -Dut spi -Label spi5
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_dbg.ps1 -Dut spi -Label spi5 -Resume
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_dbg.ps1 -Dut spi -Label g1 -Only B06,B09   (id 일부, 쉼표 구분)
 # The first attempt prints its results folder; later attempts pass it with --out, so a stray newer folder
 # with the same label cannot be picked up by mistake (8-16).
 param([Parameter(Mandatory = $true)][string]$Dut,
       [Parameter(Mandatory = $true)][string]$Label,
-      [switch]$Resume)
+      [switch]$Resume,
+      [string]$Only = '')
 $ErrorActionPreference = 'Continue'
 Set-Location (Join-Path $PSScriptRoot '..')
 $py = '.\.venv\Scripts\python.exe'
@@ -25,6 +27,7 @@ for ($i = 1; $i -le 15; $i++) {
     $extra = @()
     if ($outDir) { $extra = @('--resume', '--out', $outDir) }
     elseif ($Resume -or $i -gt 1) { $extra = @('--resume') }
+    if ($Only) { $extra += @('--only') + ($Only -split ',') }
     & $py -m scripts.run_debug_eval --dut $Dut --no-cache --label $Label @extra 2>&1 | Tee-Object -Variable lines | Out-Host
     $txt = ($lines | Out-String)
     if (-not $outDir -and $txt -match '(\S*runs[\\/]dbgeval_[^\s\\/]+)') { $outDir = $Matches[1] }
