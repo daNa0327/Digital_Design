@@ -1,0 +1,100 @@
+# Debug Agent 평가: spi (v15g2)
+
+입력 TB: `C:/Users/Junyoung/Desktop/Verilog/Agent/dut/spi/tb/tb_spi_sc.v` (사람이 쓴 self-checking TB, 골든 PASS 검증됨). 최대 단계 10, 줄 허용 오차 2줄.
+프롬프트 버전(시스템 프롬프트 해시): 6b11b9a24da6
+
+## 요약
+
+평가된 케이스 6개 (사람 TB가 FAIL시키지 않아 제외 0, 동등 변형 제외 0, 미실행 0).
+
+| 지표 | 값 |
+|---|---|
+| 보고서를 낸 비율 | 100% |
+| 파일을 맞힘 | 83% |
+| **정확한 줄** | 17% |
+| **정답 줄 ±2줄 이내** | 33% |
+| 기능적 위치 정답 (±줄 이내 + 다른 곳을 고쳤지만 TB 통과, 보조 지표) | 33% |
+| 평균 단계 수 (보고서를 낸 케이스) | 11.5 |
+| 평균 도구 호출 수 | 10.2 |
+| LLM 호출 (캐시 제외) / 캐시 | 71 / 0 |
+| 형식 오류율 (단계 기준) | 1% |
+| 거부된 보고서 수 | 1 |
+| STOP이 아닌 이유로 끝난 응답 수 (MAX_TOKENS 등) | 2 |
+| 빈 응답 재시도 (보냄 / 단계를 이어간 횟수) | 2 / 2 |
+| 평탄한 도구 호출 정규화 (형식 오류였을 호출) | 0 |
+| 토큰 입력 / 출력 | 469240 / 10917 |
+
+### 도구 사용
+
+| 도구 | 호출 수 |
+|---|---|
+| read_rtl | 33 |
+| propose_fix | 14 |
+| rerun_sim | 7 |
+| search_rtl | 4 |
+| list_signals | 2 |
+| read_tb | 1 |
+
+로그·TB·파형 조회(`get_log_snippet`, `read_tb`, `read_vcd_signal`, `sample_signals`)를 한 번이라도 쓴 케이스: 1/6. 0에 가까우면 이 평가는 실패 시뮬레이션 디버깅이 아니라 RTL 코드 리뷰 능력을 재고 있다.
+
+### 수정안 검증 (7-5)
+
+원본 사람 TB로 재시뮬레이션한 케이스 6개. Agent가 rerun_sim을 직접 쓴 횟수 7.
+
+| 분류 | 개수 | 뜻 |
+|---|---|---|
+| fixed_golden | 0 | PASS, 골든 RTL과 같음 (원래 코드로 복원) |
+| fixed_pass | 1 | PASS이지만 골든과 다름 (대안 수정이거나 TB 구멍 — diff를 직접 확인) |
+| still_fail | 0 | 적용해도 FAIL |
+| unverified | 0 | 적용/시뮬레이션 실패 |
+| no_fix | 5 | 보고서가 수정안을 지목하지 않음 |
+
+위치는 맞혔는데(±줄 이내) 수정안이 없거나 실패한 케이스: B10_fsm_done_one_cycle
+
+### 결과 분류
+
+| 분류 | 개수 |
+|---|---|
+| exact | 1 |
+| near | 1 |
+| wrong_line | 3 |
+| wrong_file | 1 |
+| not_rtl_bug | 0 |
+| no_report | 0 |
+
+### 버그 유형별
+
+| 유형 | 케이스 | ±줄 이내 | 정확 |
+|---|---|---|---|
+| flag | 2 | 1 | 1 |
+| guard | 2 | 0 | 0 |
+| pointer | 1 | 0 | 0 |
+| reset | 1 | 1 | 0 |
+
+### 확신도와 정답률 (보고서를 낸 케이스)
+
+| 확신도 | 케이스 | ±줄 이내 |
+|---|---|---|
+| medium | 1 | 0 |
+| high | 5 | 2 |
+
+⚠️ 확신도 high인데 틀린 케이스: B09_fsm_done_stuck_low, B13_fsm_start_ungated, B14_fsm_start_q_posedge
+
+## 케이스별
+
+| 버그 | 유형 | 정답 | Agent | 분류 | 수정안 | 상태 | 단계 | 호출 |
+|---|---|---|---|---|---|---|---|---|
+| B06_fsm_9bits | pointer | rtl/Master_FSM.v:63 | rtl/Master_FSM.v:78 | wrong_line | no_fix | final | 13 | 14 |
+| B09_fsm_done_stuck_low | flag | rtl/Master_FSM.v:66 | rtl/Master_FSM.v:74 | wrong_line | no_fix | final | 12 | 12 |
+| B10_fsm_done_one_cycle | flag | rtl/Master_FSM.v:78 | rtl/Master_FSM.v:78 | exact | no_fix | final | 13 | 14 |
+| B13_fsm_start_ungated | guard | rtl/Master_FSM.v:24 | rtl/Master_FSM.v:63 | wrong_line | no_fix | final | 12 | 12 |
+| B14_fsm_start_q_posedge | guard | rtl/Master_FSM.v:22 | rtl/Master_TX.v:15 | wrong_file | no_fix | final | 13 | 13 |
+| B30_div_reset_count1 | reset | rtl/clock_divider.v:16 | rtl/clock_divider.v:14 | near | fixed_pass | final | 6 | 6 |
+
+## 해석할 때 주의
+
+- 케이스가 6개뿐이고 버그는 한 줄 치환 단일 버그다. 비율은 통계가 아니라 이 세트에서의 관찰이다.
+- 정답 줄은 패치가 적용된 줄이다. 원인과 증상이 다른 줄이면 증상 줄을 지목해도 `near`/`wrong_line`이 된다.
+- 사람 TB가 쓴 신호 이름, 기대값 계산이 Agent에게 보이므로 LLM이 만든 TB의 실패에서는 결과가 다를 수 있다.
+- 수정안 PASS는 "사람 TB가 못 잡는 오류가 없다"는 뜻이지 수정이 맞다는 증명이 아니다. fixed_pass는 diff를 직접 본다.
+- 같은 변형 세트로 TB 평가와 Agent 평가를 모두 했다. 세트에 맞춰 프롬프트를 고치면 이 수치는 낙관적이 된다.
