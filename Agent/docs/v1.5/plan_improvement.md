@@ -84,7 +84,7 @@
 
 ## 7. 정리 작업
 
-✅ 2026-12-06: 세 항목 모두 처리. 줄바꿈은 `.gitattributes`(저장소 LF, `.bat` CRLF)로 정책만 고정했다. 경고 자체는 LF로 쓰는 도구(Claude의 편집)와 `core.autocrlf=true`의 조합에서 나와서 이것만으로는 사라지지 않는다.
+✅ 2026-12-06: 세 항목 모두 처리, 덤으로 UTF-16이던 `requirements.txt`를 UTF-8로 바꿈. 줄바꿈은 `.gitattributes`(저장소 LF, `.bat` CRLF)로 정책만 고정했다. 경고 자체는 LF로 쓰는 도구(Claude의 편집)와 `core.autocrlf=true`의 조합에서 나와서 이것만으로는 사라지지 않는다.
 
 | 항목 | 내용 |
 |---|---|
