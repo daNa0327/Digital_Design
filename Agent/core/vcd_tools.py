@@ -35,22 +35,6 @@ class VcdTools:
             return value
         return f"0x{n:x}" if fmt == "hex" else str(n)
 
-    def _resolve(self, name: str) -> str | None:
-        """v1.5 ②-4: VCD에 없는 이름이면 뒤에서부터 가장 긴 경로 조각이 정확히 한 신호와 맞을 때 그 신호.
-
-        예: tb.u_dut.m1.f1.done -> 'f1.done'으로 끝나는 신호가 하나뿐이면 그것. 여럿이면 None (추측하지 않음).
-        """
-        names = self.r.names()
-        if name in names:
-            return name
-        parts = name.split(".")
-        for k in range(len(parts), 0, -1):
-            suf = ".".join(parts[-k:])
-            cands = [n for n in names if n == suf or n.endswith("." + suf)]
-            if cands:
-                return cands[0] if len(cands) == 1 else None
-        return None
-
     def _err(self, msg: str, name: str | None = None) -> dict[str, Any]:
         out: dict[str, Any] = {"error": msg}
         if name:
@@ -75,7 +59,6 @@ class VcdTools:
         """신호의 [t0, t1] 구간 변화. 시작 시점 값을 첫 항목으로 포함한다."""
         if fmt not in ("bin", "hex", "dec"):
             return {"error": "fmt는 bin/hex/dec 중 하나"}
-        asked, name = name, (self._resolve(name) or name)
         if name not in self.r.names():
             return self._err(f"VCD에 없는 신호: {name}", name) | {
                 "status": self.r.status(name)[0], "message": self.r.status(name)[1]}
@@ -93,8 +76,6 @@ class VcdTools:
             "changes": [{"t_ps": t, "value": self._fmt(v, fmt)} for t, v in shown],
             "aliases": grp["alias"], "same_history_candidates": grp["same_history"],
         }
-        if asked != name:
-            out["resolved_from"] = asked
         if msg:
             out["message"] = msg
         if len(win) > cap:
@@ -109,10 +90,6 @@ class VcdTools:
             return {"error": "fmt는 bin/hex/dec 중 하나"}
         if len(signals) > MAX_SAMPLE_SIGNALS:
             return {"error": f"signals는 최대 {MAX_SAMPLE_SIGNALS}개"}
-        resolved = {n: self._resolve(n) for n in [clock, *signals]}
-        resolved = {a: b for a, b in resolved.items() if b and b != a}
-        clock = resolved.get(clock, clock)
-        signals = [resolved.get(n, n) for n in signals]
         for n in [clock, *signals]:
             if n not in self.r.names():
                 return self._err(f"VCD에 없는 신호: {n}", n)
@@ -130,8 +107,6 @@ class VcdTools:
             "rows": [{"t_ps": t, "values": {k: self._fmt(v, fmt) for k, v in d.items()}}
                      for t, d in rows[:cap]],
         }
-        if resolved:
-            out["resolved_from"] = {b: a for a, b in resolved.items()}
         if len(rows) > cap:
             out["next_t0_ps"] = rows[cap][0]
         return out

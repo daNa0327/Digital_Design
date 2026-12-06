@@ -113,12 +113,3 @@ def test_real_sample_output_is_small():
     out = t.read_vcd_signal("async_fifo_tb.wr_ck", 0, 50_000)
     assert len(json.dumps(out)) < 3000
     assert "async_fifo_tb.dut.wr_ck" in out["aliases"] + out["same_history_candidates"]
-
-def test_틀린_이름은_뒤쪽_경로가_한_신호와만_맞으면_그_신호로_읽는다(tools):
-    """v1.5 ②-4: x.dut.en -> 'dut.en'으로 끝나는 신호가 하나(tb.dut.en)라 그것을 읽는다. 'clk'처럼 여럿이면 오류 그대로."""
-    out = tools.read_vcd_signal("top.u0.dut.en", 0, 20)
-    assert "error" not in out and out["name"] == "tb.dut.en" and out["resolved_from"] == "top.u0.dut.en"
-    assert "error" in tools.read_vcd_signal("top.clk", 0, 10)
-    s = tools.sample_signals("tb.clk", ["zz.dut.en", "tb.d"], 0, 40)
-    assert "error" not in s and s["resolved_from"] == {"tb.dut.en": "zz.dut.en"}
-    assert "tb.dut.en" in s["rows"][0]["values"]

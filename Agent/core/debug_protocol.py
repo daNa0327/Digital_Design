@@ -137,23 +137,12 @@ def _action_from(o: dict[str, Any], tool_names: set[str] | frozenset[str] | None
         tool = o.get("tool")
         if not isinstance(tool, str) or not tool:
             raise ProtocolError('action이 "tool"이면 "tool"에 도구 이름(문자열)이 필요하다.')
-        args = o.get("args")
-        normalized = False
-        if not args:
-            # v1.5 ②-1: args가 비었는데 인자를 다른 키나 최상위에 쓴 호출을 받아들인다
-            # (SPI 3회에서 인자 없는 호출 23회, 19회가 1단계째. thought에는 파일 이름이 있었다).
-            alt = next((o[k] for k in ("arguments", "parameters", "input", "tool_args")
-                        if isinstance(o.get(k), dict) and o[k]), None)
-            flat = {k: v for k, v in o.items() if k not in ("action", "tool", "thought", "args")}
-            if alt is not None:
-                args, normalized = alt, True
-            elif flat:
-                args, normalized = flat, True
-            else:
-                args = {}
+        args = o.get("args", {})
+        if args is None:
+            args = {}
         if not isinstance(args, dict):
             raise ProtocolError('"args"는 JSON 객체여야 한다.')
-        return Action("tool", thought, tool=tool, args=args, normalized=normalized)
+        return Action("tool", thought, tool=tool, args=args)
     if kind == "final":
         rep = o.get("report")
         if not isinstance(rep, dict):

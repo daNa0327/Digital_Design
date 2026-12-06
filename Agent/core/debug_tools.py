@@ -328,11 +328,7 @@ class DebugWorkspace:
 # ---------------------------------------------------------------------------------------------
 # 작업 공간 만들기
 # ---------------------------------------------------------------------------------------------
-_CTX_NAME = re.compile(r"([A-Za-z_]\w*)=")
-
-
-def initial_waveform(vcd: VcdTools | None, fails: list, n_changes: int = 8, max_signals: int = 2,
-                     max_context: int = 4) -> str:
+def initial_waveform(vcd: VcdTools | None, fails: list, n_changes: int = 8, max_signals: int = 2) -> str:
     """F2b: 첫 실패 체크들의 신호를 VCD에서 찾아 실패 시각까지의 마지막 값 변화를 보여 준다.
 
     체크 이름이 신호 이름과 다를 수 있어(busy_rise_timeout) '_' 단위로 끝을 줄여 가며 leaf 이름이 정확히 같은 신호를 찾는다
@@ -369,34 +365,10 @@ def initial_waveform(vcd: VcdTools | None, fails: list, n_changes: int = 8, max_
         ch = [(t, v) for t, v in r.changes(name) if t <= f.t_ps][-n_changes:]
         vals = ", ".join(f"{t}ps={v}" for t, v in ch) or "(no changes)"
         lines.append(f"  {name}  (check {f.signal} failed at {f.t_ps} ps): {vals}")
-    # v1.5 ②-2: 첫 실패 줄에 TB가 찍은 문맥 신호(예: "(bit=0 CS=0 busy=0 done=1)")의 파형도 붙인다.
-    # 체크 이름으로 고른 신호는 출력(MOSI 등)뿐이라, 원인을 가르는 제어 신호(CS 등)의 시각이 빠졌다 (B13, B14).
-    # leaf 이름이 정확히 같은 신호만 쓴다 (추측하지 않음).
-    first = next((f for f in fails if f.t_ps is not None and getattr(f, "detail", "")), None)
-    ctx: list[str] = []
-    for key in (_CTX_NAME.findall(first.detail) if first else []):
-        if len(ctx) >= max_context:
-            break
-        cands = by_leaf.get(key)
-        if not cands:
-            continue
-        name = min(cands, key=lambda n: (n.count("."), n))
-        if name in seen or r.status(name)[0] == "not_loaded":
-            continue
-        seen.add(name)
-        ch = [(t, v) for t, v in r.changes(name) if t <= first.t_ps][-n_changes:]
-        vals = ", ".join(f"{t}ps={v}" for t, v in ch) or "(no changes)"
-        ctx.append(f"  {name}  (context of check {first.signal} at {first.t_ps} ps): {vals}")
-    if not lines and not ctx:
+    if not lines:
         return ""
-    out = []
-    if lines:
-        out.append("Waveform up to the first failures (last value changes at or before the failure time, binary; "
-                   "signal matched from the check name):\n" + "\n".join(lines))
-    if ctx:
-        out.append("Context signals printed by the TB on the first failing check line, up to that time:\n"
-                   + "\n".join(ctx))
-    return "\n".join(out)
+    return ("Waveform up to the first failures (last value changes at or before the failure time, binary; "
+            "signal matched from the check name):\n" + "\n".join(lines))
 
 
 def workspace_from_files(rtl_files: list[str | Path], tb_files: list[str | Path], log: str,
