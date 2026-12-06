@@ -46,7 +46,7 @@ docs/v1/  NOTES_ps0.md ~ NOTES_ps8.md (Phase별 기록), plan_v1_remaining.md(v1
           (fix_design_ps8.md는 삭제, 커밋 bd83772에 남아 있음. 요약은 NOTES_ps8)
 docs/v1.5/ case_async_fifo.md(첫 적용 사례), NOTES_838.md(v1.5-1 여러 곳 수정 검증), NOTES_json_mode.md(빈 응답·형식 오류 원인과 JSON 모드)
 tb_guide.md  run_agent용 TB 작성 규약 (프로젝트 루트)
-reports/  run_agent 리포트. reports/test/ = v1 평가 리포트 (평가 스크립트 기본 출력은 아직 reports/)
+reports/  run_agent 리포트. reports/test/ = 평가 리포트 (`run_debug_eval`, `verify_fixes` 기본 출력, 2026-12-06부터)
 tests/    pytest (전체 669개가 기대값)
 runs/     실행 결과(results.json, work/ 등)
 ```

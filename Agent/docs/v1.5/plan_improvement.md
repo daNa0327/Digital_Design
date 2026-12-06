@@ -84,6 +84,8 @@
 
 ## 7. 정리 작업
 
+✅ 2026-12-06: 세 항목 모두 처리. 줄바꿈은 `.gitattributes`(저장소 LF, `.bat` CRLF)로 정책만 고정했다. 경고 자체는 LF로 쓰는 도구(Claude의 편집)와 `core.autocrlf=true`의 조합에서 나와서 이것만으로는 사라지지 않는다.
+
 | 항목 | 내용 |
 |---|---|
 | 평가 리포트 기본 출력 | `run_debug_eval`, `verify_fixes`가 아직 `reports/`에 쓴다 → `reports/test/`로 (사용자가 매번 옮기고 있음) |
