@@ -484,3 +484,41 @@ def test_무료_재읽기는_케이스당_상한이_있다(ws):
     reads = [tool("read_rtl", file="rtl/a.v", start_line=1, end_line=i) for i in (10, 9, 8, 7, 6)]
     r, _ = run(ws, reads + [final()], max_steps=3, max_free_rereads=2)
     assert r.free_rereads == 2 and r.status == "max_steps"      # 1(단계) + 2(무료) + 2(단계) = 3단계 소진
+
+
+# ---------------------------------------------------------------------------------------------
+# v1.5 수정 ②: 인자 복구, 인자 없는 호출은 무료, 근거 모순은 1회 되돌림 (②-3 rerun FAIL 위치 차단은 뺐다)
+# ---------------------------------------------------------------------------------------------
+def test_args_밖에_쓴_인자를_받아들인다():
+    from core.debug_protocol import parse_action
+    a = parse_action('{"action": "tool", "tool": "read_rtl", "file": "rtl/a.v", "thought": "t"}')
+    assert a.args == {"file": "rtl/a.v"} and a.normalized
+    b = parse_action('{"action": "tool", "tool": "read_rtl", "args": {}, "arguments": {"file": "rtl/a.v"}}')
+    assert b.args == {"file": "rtl/a.v"} and b.normalized
+    c = parse_action('{"action": "tool", "tool": "list_signals", "args": {}}')
+    assert c.args == {} and not c.normalized
+
+
+def test_필수_인자_없는_호출은_단계로_세지_않고_원문을_남긴다(ws):
+    r, fake = run(ws, [tool("read_rtl"), tool("read_rtl", file="rtl/a.v"),
+                       final(evidence=[{"step": 2, "observation": "saw it"}])], max_steps=2)
+    assert r.status == "final" and r.missing_arg_turns == 1 and r.format_errors == 1
+    assert r.steps[0].kind == "format_error" and '"tool": "read_rtl"' in r.turns[0].assistant
+    assert '"args"' in fake.calls[1].prompt
+
+
+def _fail_ws():
+    w = DebugWorkspace({"rtl/a.v": RTL}, {"tb/t.v": "x\n"}, LOG)
+    w.sim = lambda rtl: {"status": "FAIL", "tb_verdict": "FAIL", "n_check_fails": 1, "checks_total": 1,
+                         "mismatches": 1, "first_failures": []}
+    return w
+
+
+def test_근거가_rerun_결과와_다르면_한_번_되돌린다():
+    w = _fail_ws()
+    bad = final(location={"file": "rtl/a.v", "line": 8}, evidence=[{"step": 2, "observation": "rerun_sim PASSED"}])
+    good = final(location={"file": "rtl/a.v", "line": 8}, evidence=[{"step": 2, "observation": "rerun_sim failed"}])
+    r, fake = run(w, [tool("propose_fix", file="rtl/a.v", find="line3", replace="line3x"),
+                      tool("rerun_sim", proposal_id=1), bad, good])
+    assert r.status == "final" and r.evidence_rejections == 1 and r.rejected_reports == 1
+    assert "step 2의 실제 결과는 FAIL" in fake.calls[3].prompt

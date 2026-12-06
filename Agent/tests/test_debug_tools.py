@@ -415,3 +415,20 @@ def test_initial_waveform은_두_단어_접두까지만_넓히고_못_찾으면_
     assert "tb.master_rx_data" in initial_waveform(v, [_fail("master_rx_hold", 150)])
     assert initial_waveform(v, [_fail("bit_count", 150)]) == ""
     assert initial_waveform(None, [_fail("busy", 150)]) == ""
+
+
+def test_initial_waveform은_첫_실패_줄의_TB_문맥_신호도_붙인다():
+    """v1.5 ②-2: "(bitn=3 busy=0 nope=1)"의 이름 중 VCD leaf와 정확히 같은 것만, 실패 시각까지. 체크 신호와 겹치면 한 번만."""
+    from core.debug_tools import initial_waveform
+    from core.evaluator import CheckFail
+    from core.vcd_reader import VcdReader
+    from core.vcd_tools import VcdTools
+    v = VcdTools(VcdReader.from_text(_VCD))
+    w = initial_waveform(v, [CheckFail(250, "master_rx_data", "1", "0", "(bitn=3 busy=0 nope=1)")])
+    assert "tb.master_rx_data  (check master_rx_data" in w
+    assert "Context signals printed by the TB" in w
+    assert "tb.busy  (context of check master_rx_data at 250 ps): 0ps=0, 100ps=1, 200ps=0" in w
+    assert "tb.bitn  (context of check" in w and "nope" not in w and "300ps" not in w
+    w2 = initial_waveform(v, [CheckFail(250, "busy", "1", "0", "(busy=0)")])
+    assert w2.count("tb.busy") == 1                       # 체크 신호로 이미 실림
+    assert initial_waveform(v, [CheckFail(250, "zzz", "1", "0", "(busy=0)")]).startswith("Context signals")
