@@ -5,7 +5,7 @@
   python -m scripts.run_debug_eval                           # 전체 (Vivado + Gemini 호출 필요)
   python -m scripts.run_debug_eval --resume                  # 한도로 멈췄다면 가장 최근 폴더에서 이어서
 
-결과: runs/dbgeval_<label>_<시각>/results.json, cases/<id>.json, reports/debug_eval_<dut>_<label>.md
+결과: runs/dbgeval_<label>_<시각>/results.json, cases/<id>.json, reports/test/debug_eval_<dut>_<label>.md
 LLM 응답은 디스크 캐시에 저장되어, 같은 입력의 재실행은 호출 한도를 쓰지 않는다.
 """
 
@@ -67,7 +67,7 @@ def main(argv: list | None = None) -> int:
     ap.add_argument("--no-verify-fixes", action="store_true", help="보고서의 수정안을 사후 재시뮬레이션하지 않음")
     ap.add_argument("--near", type=int, default=2, help="정답 줄에서 이만큼 떨어진 것까지 near로 인정")
     ap.add_argument("--out", help="결과 폴더 (기본: runs/dbgeval_<label>_<시각>)")
-    ap.add_argument("--report", help="마크다운 리포트 경로 (기본: reports/debug_eval_<dut>_<label>.md)")
+    ap.add_argument("--report", help="마크다운 리포트 경로 (기본: reports/test/debug_eval_<dut>_<label>.md)")
     ap.add_argument("--resume", action="store_true", help="--out(없으면 가장 최근 폴더)의 끝난 케이스는 건너뜀")
     ap.add_argument("--no-spec", action="store_true", help="spec.md를 Agent에게 주지 않음")
     ap.add_argument("--no-cache", action="store_true", help="LLM 디스크 캐시를 쓰지 않음 (호출 한도를 씀)")
@@ -130,7 +130,7 @@ def main(argv: list | None = None) -> int:
     report.meta["label"] = a.label
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(json.dumps(report.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
-    rp = Path(a.report) if a.report else ROOT / "reports" / f"debug_eval_{meta['dut']}_{a.label}.md"
+    rp = Path(a.report) if a.report else ROOT / "reports" / "test" / f"debug_eval_{meta['dut']}_{a.label}.md"
     rp.parent.mkdir(parents=True, exist_ok=True)
     rp.write_text(render_markdown(report, a.label), encoding="utf-8")
 

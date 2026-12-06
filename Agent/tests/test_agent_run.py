@@ -176,6 +176,8 @@ def test_CLI_입력검사와_리포트_생성(dut, tmp_path, capsys, monkeypatch
     assert cli.main(["--ask"]) == 2 and "후보" in capsys.readouterr().out
     monkeypatch.setattr("builtins.input", lambda prompt="": f'"{dut}"')  # 따옴표 붙은 경로도 받는다
     assert cli.main(["--ask", "--check-only"]) == 0
+    monkeypatch.setattr("builtins.input", lambda prompt="": f'﻿"{dut}"')  # PowerShell 파이프 입력의 BOM
+    assert cli.main(["--ask", "--check-only"]) == 0
     assert cli.main(["--dut", str(dut), "--check-only"]) == 0
     out = tmp_path / "out"
     rc = cli.main(["--dut", str(dut), "--out", str(out)], runner=Runner(),

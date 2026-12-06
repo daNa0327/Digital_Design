@@ -4,7 +4,7 @@
   python -m scripts.verify_fixes --results runs/dbgeval_v0d_20261120_101010
 
 각 케이스의 보고서(fix_proposal_ids)가 지목한 수정안을 버그 있는 RTL에 적용해 원본 사람 TB로 재시뮬레이션하고
-골든 RTL과 비교한다. 원본 결과 파일은 바꾸지 않고 `<results>/fix_check.json`과 `reports/fix_check_<dut>_<label>.md`를 쓴다.
+골든 RTL과 비교한다. 원본 결과 파일은 바꾸지 않고 `<results>/fix_check.json`과 `reports/test/fix_check_<dut>_<label>.md`를 쓴다.
 """
 
 import argparse
@@ -25,7 +25,7 @@ def main(argv: list | None = None, runner=None) -> int:
     ap.add_argument("--results", help="평가 결과 폴더 (cases/*.json이 있는 곳)")
     ap.add_argument("--tb", help="원본 TB (기본: 사람이 쓴 dut/<dut>/tb/tb_<dut>_sc.v)")
     ap.add_argument("--tb-top", help="TB top 모듈 (기본: 카탈로그의 top)")
-    ap.add_argument("--report", help="마크다운 경로 (기본: reports/fix_check_<dut>_<label>.md)")
+    ap.add_argument("--report", help="마크다운 경로 (기본: reports/test/fix_check_<dut>_<label>.md)")
     a = ap.parse_args(argv)
 
     a.catalog = a.catalog or str(ROOT / "bugs" / a.dut / "bugs.json")
@@ -77,7 +77,7 @@ def main(argv: list | None = None, runner=None) -> int:
     for r in rows:
         det = ", ".join(f"{x['id']}: {x['status']}{', 골든' if x.get('equals_golden') else ''}" for x in r["fix"]["results"]) or "-"
         L.append(f"| {r['bug_id']} | {r['location']} | {r['fix']['category']} | {det} |")
-    rp = Path(a.report) if a.report else ROOT / "reports" / f"fix_check_{meta['dut']}_{res.name}.md"
+    rp = Path(a.report) if a.report else ROOT / "reports" / "test" / f"fix_check_{meta['dut']}_{res.name}.md"
     rp.parent.mkdir(parents=True, exist_ok=True)
     rp.write_text("\n".join(L) + "\n", encoding="utf-8")
     print(f"\n수정안 {len(rows)}개 케이스: " + ", ".join(f"{k} {v}" for k, v in counts.items()))

@@ -46,7 +46,7 @@ def main(argv: list | None = None, runner=None, client=None) -> int:
             return 2
         print("dut/ 아래 후보:", ", ".join(cands) or "(없음)")
         try:
-            a.dut = input("검증할 폴더 이름을 입력하세요: ").strip().lstrip("﻿").strip('"')   # BOM: PowerShell 파이프 입력
+            a.dut = input("검증할 폴더 이름을 입력하세요: ").strip().lstrip("\ufeff").strip('"')   # BOM: PowerShell 파이프 입력
         except EOFError:
             a.dut = ""
         if not a.dut:

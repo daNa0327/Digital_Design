@@ -340,7 +340,7 @@ def test_verify_fixes_스크립트는_저장된_결과를_LLM_없이_검증한�
     out = json.loads((res / "fix_check.json").read_text(encoding="utf-8"))
     assert out["categories"]["fixed_golden"] == 1 and out["cases"][0]["fix"]["category"] == "fixed_golden"
     assert (res / "work" / "cases" / "B01.json").read_text(encoding="utf-8") == before
-    assert list((tmp_path / "reports").glob("fix_check_dut_*.md"))
+    assert list((tmp_path / "reports" / "test").glob("fix_check_dut_*.md"))
 
 
 def test_verify_fixes_결과_폴더가_없으면_종료코드_2(tmp_path, monkeypatch):
