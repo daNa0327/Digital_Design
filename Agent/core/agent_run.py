@@ -3,9 +3,9 @@
 
 평가 하네스(`debug_eval`)와 다른 점
 - 정답(골든)이 없다. 판정 기준은 사람 TB다 (TB 품질이 정확도의 상한).
-- 결과를 점수가 아니라 **등급**으로 낸다. 등급별 신뢰도는 측정값이다 (`RELIABILITY`, docs/v1/plan_v1_remaining.md):
-    검증됨  보고한 수정을 적용하면 사람 TB를 통과함 (rerun_sim PASS, F5가 보장). 위치 정확도 dev 98%, UART 95%, I2C 100%
-    가설    rtl_bug 보고는 있지만 검증된 수정이 없음. 위치 정확도 dev 59%, held-out 13~14% → 참고 단서로만
+- 결과를 점수가 아니라 **등급**으로 낸다. 등급별 신뢰도는 측정값이다 (`RELIABILITY`, docs/v1.5/NOTES_v15.md §4):
+    검증됨  보고한 수정을 적용하면 사람 TB를 통과함 (rerun_sim PASS, F5가 보장). 위치 정확도 v1.5 dev 95~100%, held-out UART 95% (v1 I2C 100%)
+    가설    rtl_bug 보고는 있지만 검증된 수정이 없음. 위치 정확도 v1.5 dev 41~57%, held-out UART 57% (7건), v1 held-out 13~14% → 참고 단서로만
     미확인  원인을 특정하지 못함 (unknown, 보고서 없음)
 - 가설이면 Agent를 한 번 더 독립 실행해 두 결과가 같은 곳을 가리키는지 함께 보여 준다 (실행 간 변동이 크기 때문, 8-29).
 - 빈 응답·형식 오류 연속으로 끝난 실행(전송 실패)은 1회 다시 실행한다 (7-3, 8-24).
@@ -37,12 +37,13 @@ TIERS = ("pass", "verified", "hypothesis", "unknown", "not_run")
 TRANSPORT_FAIL = frozenset({"llm_error", "format_errors"})     # 다시 돌리면 달라질 수 있는 실패
 LIMIT_STOP = frozenset({"quota", "budget"})                    # 다시 돌려도 안 되는 실패 (한도)
 
-# 등급별 측정된 위치 정확도 (최종본 2ef455f, 1회 실행씩. 근거: docs/v1/plan_v1_remaining.md §1)
+# 등급별 측정된 위치 정확도 (v1.5 최종 274659b, 세트마다 1~3회. v1(2ef455f) 값은 I2C·held-out 비교용.
+# 근거: docs/v1.5/NOTES_v15.md §4)
 RELIABILITY = {
-    "verified": "측정상 이 등급의 원인 위치 정확도는 95% 이상이다 (개발 세트 98%, held-out UART 95%, I2C 100%). "
+    "verified": "측정상 이 등급의 원인 위치 정확도는 95% 이상이다 (개발 세트 95~100%, held-out UART 95%, v1 I2C 100%). "
                 "단, '검증됨'은 제출한 TB를 통과한다는 뜻이라 TB가 검사하지 않는 동작은 보장하지 않는다.",
-    "hypothesis": "측정상 이 등급은 원인 위치가 맞은 비율이 낮다 (개발 세트 59%, held-out UART 13%, I2C 14%). "
-                  "참고 단서로만 보고, 파형과 코드로 직접 확인하라.",
+    "hypothesis": "측정상 이 등급은 원인 위치가 절반 정도 이하로 맞았다 (개발 세트 41~57%, held-out UART 57%, v1 held-out 13~14%). "
+                  "표본이 작아 세트마다 크게 다르다. 참고 단서로만 보고, 파형과 코드로 직접 확인하라.",
     "unknown": "Agent가 원인을 특정하지 못했다. 아래 Agent가 본 범위를 참고해 직접 디버깅하라.",
 }
 
