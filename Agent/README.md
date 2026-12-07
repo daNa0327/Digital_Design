@@ -6,35 +6,43 @@ Verilog RTL과 사람이 쓴 self-checking Testbench를 넣으면 **시뮬레이
 시뮬레이터는 **Vivado 2024.2 (xsim)** 를 사용하며, 이후 SystemVerilog / UVM 확장을 고려해 시뮬레이터 부분을 어댑터로 분리했습니다. LLM은 무료 등급 Gemini를 쓰고, 컴파일·시뮬레이션·판정은 LLM 없이 결정적으로 동작합니다.
 
 > 상태 표기: ✅ 구현·검증 완료 · 🚧 진행 중 · 📝 예정
-> **현재: RVA v1 (Phase 0~8) 완료**, 첫 적용 사례(async FIFO) 완료, v1.5 첫 항목(여러 곳 수정 검증, 8-38) 완료.
+> **현재: RVA v1 (Phase 0~8)과 v1.5 마무리 완료** (2026-12-07). 다음은 v1 동결 후 v2(SystemVerilog + UVM) 준비.
 
-## 📊 Verification Result (v1, 요약)
+## 📊 Verification Result (v1 → v1.5, 요약)
 
 정답을 아는 버그(변형)를 골든 RTL에 하나씩 심고, 사람 TB가 실패시킨 케이스에서 Agent가 원인 위치를 맞히는지 측정했습니다.
 
-| 세트 | 역할 | 원인 위치 exact (수정 전 → 최종) | 골든과 같은 수정안 | 틀린 수정안 보고 (still_fail) |
-|---|---|---|---|---|
-| sync FIFO | 회귀 | 15 → 15 / 17 | 12 → 15 | 0 → 0 |
-| SPI | 개발 (수정 근거) | 16 → 22 / 30 | 9 → 13 | 0 → 0 |
-| UART | held-out | 19 → 21 / 30 | 17 → 20 | 1 → 0 |
-| I2C | held-out | 7 → 9 / 30 | 2 → 5 | 0 → 0 |
+| 세트 | 역할 | 원인 위치 exact: v1 기준선 → v1 최종 | **v1.5 최종** | 골든과 같은 수정안 (v1 → v1.5) | 틀린 수정안 보고 (still_fail) |
+|---|---|---|---|---|---|
+| sync FIFO | 회귀 | 15 → 15 / 17 | 17 / 17 | 15 → 14 | 0 |
+| SPI | 개발 (수정 근거) | 16 → 22 / 30 | 23 / 30 (같은 조건 기준선 3회: 19, 17, 20) | 13 → 16 | 0 |
+| UART | held-out | 19 → 21 / 30 | 23 / 30 | 20 → 18 | 0 |
+| I2C | held-out | 7 → 9 / 30 | 측정 안 함 | 5 | 0 |
 
 **실사용에서 의미 있는 결과: 보고서 종류별 신뢰도**
 
-| Agent 보고서 | 개발 세트 | UART | I2C |
+| Agent 보고서 | 개발 세트 (v1.5, SPI·sync FIFO 7회) | UART held-out (v1.5) | I2C (v1) |
 |---|---|---|---|
-| ✅ 검증된 수정안 있음 (사람 TB로 재시뮬레이션 PASS) | 98% (80건) | 95% (21건) | 100% (7건) |
-| ⚠️ 원인 주장만 있고 검증 안 됨 | 59% (29건) | 13% (8건) | 14% (14건) |
+| ✅ 검증된 수정안 있음 (사람 TB로 재시뮬레이션 PASS) | 98% (110건) | 95% (20건) | 100% (7건) |
+| ⚠️ 원인 주장만 있고 검증 안 됨 | 44% (45건) | 57% (7건) | 14% (14건) |
 
-그래서 실사용 리포트(`run_agent`)는 결과를 **✅ 검증됨 / ⚠️ 가설 / ❔ 미확인**으로 나누고 등급별 측정 신뢰도를 함께 보여 줍니다.
+그래서 실사용 리포트(`run_agent`)는 결과를 **✅ 검증됨 / ⚠️ 가설 / ❔ 미확인**으로 나누고 등급별 측정 신뢰도를 함께 보여 줍니다. 검증된 보고서는 v1과 v1.5 모든 세트에서 95% 이상 맞았고, 검증 안 된 보고서는 세트에 따라 13~57%로 크게 흔들립니다(표본이 작음).
+
+**v1.5에서 한 일** (기록 `docs/v1.5/NOTES_v15.md`)
+- 재시뮬레이션이 수정 조각 여러 개를 함께 적용하고 컴파일 에러를 Agent에게 전달 (여러 곳 수정 검증)
+- 리포트 근거와 재시뮬레이션 결과(PASS/FAIL, 불일치 수)를 자동 대조
+- LLM 응답 JSON 모드: 형식 오류(MALFORMED) 34→5, 빈 응답 재시도 12→2 (sync FIFO)
+- 같은 코드 SPI 3회 반복으로 실행 간 변동 폭 측정 → exact 범위 3
+- 3회 모두 틀린 케이스를 분석해 두 가지 수정안을 만들고, **측정 전에 판정 기준을 정해** 하나는 채택(타이밍 게이트가 첫 메시지 파형을 근거로 인정 + 이미 읽은 줄 재읽기는 단계로 세지 않음), 하나는 기준 미달로 되돌림
 
 **한계 (숨기지 않고 적습니다)**
-- 모든 측정은 1회 실행입니다. 같은 코드에서도 실행마다 최대 13케이스가 바뀌어, **held-out의 +2는 변동 범위 안**입니다. 위치 정확도가 크게 올랐다고 주장할 근거는 없습니다. 확실히 해결된 것은 단계 부족, 보고서 없음, 형식 오류 중단, 틀린 수정안 보고입니다.
+- 같은 코드로 SPI를 3회 돌리면 exact가 17~20으로 바뀝니다(케이스 단위로는 회당 6~11개가 바뀜). v1.5 최종 수치는 세트마다 1회 측정이라 **v1 대비 +1~+2는 변동 범위 안**이고, 위치 정확도가 올랐다고 주장하지 않습니다. 주장할 수 있는 것은 "v1.5 변경이 처음 보는 DUT(UART)에서 손해를 내지 않았다"까지입니다. v1과 v1.5는 평가 프롬프트·수정안 판정 정의·JSON 모드가 달라 같은 조건의 비교도 아닙니다.
+- 확실히 해결된 것은 단계 부족, 보고서 없음, 형식 오류 중단, 틀린 수정안 보고(still_fail 0), 여러 곳 수정 검증 불가입니다.
 - SPI·UART·I2C의 TB와 변형은 Claude가 작성했고, I2C는 RTL까지 Claude가 작성했습니다. 사람 TB의 mutation score 100%(모든 세트)는 TB를 변형 결과를 보고 보강한 뒤의 값이라 **낙관적**이며, Agent 측정용 정답 세트로만 씁니다.
-- 클럭 로직에 대한 "유령 주장"(레지스터가 값을 유지한다는 걸 놓친 잘못된 타이밍 주장)은 해결하지 못했습니다. 검증 안 된 보고서에만 나타나서 등급 표시로 드러냅니다.
-- Agent는 파형 도구를 스스로 거의 쓰지 않습니다. 첫 메시지에 실패 신호 파형을 넣어 보완했습니다.
+- 클럭 로직에 대한 "유령 주장"(레지스터가 값을 유지한다는 걸 놓친 잘못된 타이밍 주장), 모듈 사이 위상 버그(SPI B13·B14)는 해결하지 못했습니다. 검증 안 된 보고서에만 나타나서 등급 표시로 드러냅니다. v2에서 SVA로 다룰 예정입니다.
+- Agent는 파형 도구를 스스로 거의 쓰지 않습니다 (UART held-out 30케이스에서 0회). 첫 메시지에 실패 신호 파형을 넣어 보완했습니다.
 
-자세한 기록: `docs/v1/NOTES_ps8.md`(측정과 수정 설계 포함), 문제 71건의 원인과 처리 `docs/trouble_shooting_report.md`, 적용 사례 `docs/v1.5/case_async_fifo.md`, v1.5 기록 `docs/v1.5/NOTES_838.md`.
+자세한 기록: v1 `docs/v1/NOTES_ps8.md`, v1.5 종합 `docs/v1.5/NOTES_v15.md`, 문제 82건의 원인과 처리 `docs/trouble_shooting_report.md`, 적용 사례 `docs/v1.5/case_async_fifo.md`.
 
 ## 🔍 직접 분석하고 해결한 문제 (예)
 
@@ -88,9 +96,9 @@ python -m scripts.run_agent --dut runs\mutant_dut\spi_B15
 | `scripts/` | CLI: 실사용(`run_agent`), 평가(`run_eval`, `run_debug_eval`, `verify_fixes`, `run_dbg.ps1`), TB 생성(`gen_tb`), 분석·리포트 도구 | ✅ |
 | `dut/` | 평가 DUT: `sync_fifo`, `spi`, `uart`, `i2c` (각 `rtl/`, `tb/`, `spec.md`) | ✅ |
 | `bugs/` | DUT별 변형 카탈로그와 정답 메타데이터 (sync FIFO 17+2, SPI·UART·I2C 각 30+2) | ✅ |
-| `reports/` | `run_agent` 리포트. `reports/test/`에 v1 평가 리포트(`debug_eval_*`, `fix_check_*`, TB 비교) | ✅ |
+| `reports/` | `run_agent` 리포트. `reports/test/`에 평가 스크립트가 쓰는 평가 리포트(`debug_eval_*`, `fix_check_*`, TB 비교) | ✅ |
 | `tests/` | 단위·통합 테스트 642개, 실제 xsim 로그·VCD 샘플(`tests/data/`) | ✅ |
-| `docs/` | 트러블슈팅 보고서(전 버전 공통), `v1/`: Phase별 개발 기록(`NOTES_ps0.md` ~ `NOTES_ps8.md`)과 남은 계획, `v1.5/`: 적용 사례와 다음 버전 문서 | ✅ |
+| `docs/` | 트러블슈팅 보고서(전 버전 공통), `v1/`: Phase별 개발 기록(`NOTES_ps0.md` ~ `NOTES_ps8.md`)과 남은 계획, `v1.5/`: 적용 사례, 항목별 기록, 종합(`NOTES_v15.md`) | ✅ |
 | `Manual_test/` | 자동화 전에 `xvlog → xelab → xsim` 흐름을 손으로 검증한 기록 (async FIFO) | ✅ |
 | `runs/` | 실행마다 생성되는 작업 폴더, LLM 캐시와 한도 기록 (Git 추적 제외) | ✅ |
 
@@ -133,8 +141,8 @@ Agent/
 │   ├── make_rtl_summary.py, show_proposals.py, run_once.py, llm_ping.py
 ├── dut/{sync_fifo,spi,uart,i2c}/   # rtl/, tb/, spec.md
 ├── bugs/{sync_fifo,spi,uart,i2c}/bugs.json
-├── reports/                    # run_agent 리포트, test/ = v1 평가 리포트
-├── docs/                       # trouble_shooting_report, v1/ (NOTES_ps0 ~ NOTES_ps8, plan_v1_remaining), v1.5/ (case_async_fifo, NOTES_838, NOTES_json_mode)
+├── reports/                    # run_agent 리포트, test/ = 평가 리포트
+├── docs/                       # trouble_shooting_report, v1/ (NOTES_ps0 ~ NOTES_ps8, plan_v1_remaining), v1.5/ (NOTES_v15 종합, case_async_fifo, NOTES_838, NOTES_json_mode, NOTES_variance, NOTES_gate_reread, plan_improvement)
 ├── tb_guide.md                 # run_agent용 TB 작성 규약
 ├── tests/                      # pytest 642개, data/ (실제 xsim 로그·VCD)
 ├── Manual_test/                # Phase 0 수동 실행 (async FIFO)
@@ -328,7 +336,7 @@ python -m scripts.show_rtl dut/spi/rtl
 | 7 | Debug Agent Loop: 도구, 대화 규약, 루프, 평가 하니스, 수정안 검증 (`docs/v1/NOTES_ps7.md`) | ✅ |
 | 8 | SPI·UART·I2C로 일반화 확인, Agent 수정 F1~F5, held-out 측정, 실사용 진입점 `run_agent` (`docs/v1/NOTES_ps8.md`) | ✅ |
 
-**v1 이후:** async FIFO 적용 사례 완료 (`docs/v1.5/case_async_fifo.md`). v1.5 항목 중 `rerun_sim` 다중 수정안 적용(8-38, `docs/v1.5/NOTES_838.md`, 3회·한 사례라 근거는 약함), Agent 근거 자동 대조(8-37), LLM 응답 JSON 모드(빈 응답 재시도·형식 오류 감소, `docs/v1.5/NOTES_json_mode.md`) 완료. 다음은 반복 측정으로 변동 폭을 재는 것이고, 그 뒤 v1을 동결합니다.
+**v1 이후 (v1.5, 2026-12-02 ~ 12-07):** async FIFO 적용 사례(`docs/v1.5/case_async_fifo.md`), `rerun_sim` 다중 수정안 적용(8-38), 근거 자동 대조(8-37), JSON 모드, SPI 3회 반복으로 변동 폭 측정, 고정 실패 케이스 수정(① 채택, ② 미채택), UART held-out 재측정(23/30, 미리 정한 기준 통과). 종합 기록 `docs/v1.5/NOTES_v15.md`. 이 상태로 v1을 동결합니다.
 
 ### 최종 목표
 
@@ -341,7 +349,7 @@ RVA는 범용 검증 도구를 만드는 프로젝트가 아닙니다. 검증 �
 | 버전 | 범위 | 완료 기준 | 시기 |
 |---|---|---|---|
 | RVA v1 ✅ | Verilog RTL 기능 검증 자동화 (Phase 0~8) | 평가 세트에서 mutation score, 원인 위치 정확도, 수정안 품질 측정 | 2026-12 |
-| RVA v1.5 | 남은 오류 제거(여러 곳 수정 검증, 근거 대조, JSON 모드) + 반복 측정으로 실행 간 변동 폭 측정 (8-29) | SPI 3회 측정으로 변동 폭 확정, 이후 v1 동결 | 2026 겨울 |
+| RVA v1.5 ✅ | 남은 오류 제거(여러 곳 수정 검증, 근거 대조, JSON 모드) + 반복 측정으로 실행 간 변동 폭 측정 (8-29) + 고정 실패 케이스 수정 | SPI 3회로 변동 폭 확정(범위 3), UART held-out으로 손해 없음 확인, 이후 v1 동결 | 2026-12 |
 | RVA v2 | SystemVerilog + UVM: xsim UVM 실행, UVM 로그·scoreboard 불일치 해석, coverage 리포트 읽기. 첫 대상은 직접 만든 Sync FIFO UVM, 주 대상은 직접 만든 RV32I pipeline CPU | 아래 완료 기준 모두 충족 | 2026 겨울 ~ 2027 2학기 |
 | RVA v3 | PPA 분석 리포트: Vivado 합성·구현 리포트(timing, utilization, power) 파싱, critical path 원인 해석, 개선안 제안. 수치는 파서가 뽑고 LLM은 해석과 요약만 한다 | 아래 v3 완료 기준 모두 충족 | v2 동결 이후 (2027 겨울 ~) |
 

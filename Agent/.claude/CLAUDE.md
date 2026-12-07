@@ -22,7 +22,7 @@
 - LLM: 무료 티어 Gemini(`llm/` 모듈, 캐시와 레이트리미터 포함). API 비용이 안 드는 쪽을 유지한다.
 - **샌드박스에는 Vivado가 없을 수 있다.** xsim 결과는 사용자 PC에서만 확정된다. Icarus 통과가 xsim 통과를 보장하지 않는다(실제로 변수 선언 순서, TB watchdog 시간, 같은 시각 `fork` 실행 순서, 종료 중 크래시에서 xsim 전용 문제가 나왔다).
 
-## 3. 프로젝트 개요 (RVA v1, 완료)
+## 3. 프로젝트 개요 (RVA v1 + v1.5, 완료)
 
 Agent 버전 로드맵(2026-12-03 사용자 결정, README 기준): **v1** Verilog RTL 기능 검증 자동화 → **v1.5** 반복 측정으로 변동 폭 확정 후 v1 동결 → **v2** SystemVerilog + UVM (직접 만든 Sync FIFO UVM → 직접 설계한 RV32I pipeline CPU + UVM, 실제 개발 버그와 비교, 2027 2학기 말 동결) → **v3** PPA 분석 리포트 (2026-12-03 추가: Vivado 합성·구현 리포트(timing, utilization, power) 파싱 → critical path 원인 해석 → 개선안, 수치는 파서가 뽑고 LLM은 해석·요약만, 개선안은 재합성으로 검증, v2 동결 이후 2027 겨울~).
 v2.5, v1.5 나머지 항목(I2C 정확도, 여러 곳 수정 세트), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표, v2 완료 기준 5개, v3 완료 기준 4개는 `README.md` "최종 목표" 절.
@@ -41,7 +41,7 @@ scripts/  run_agent(실사용), run_eval, run_debug_eval, verify_fixes, run_dbg.
           compare_eval, make_baseline_report, make_rtl_summary, show_rtl
 dut/      sync_fifo/, spi/, uart/, i2c/ (각 rtl/, tb/, spec.md)
 bugs/     sync_fifo/bugs.json, spi/bugs.json, uart/bugs.json, i2c/bugs.json (변형 카탈로그)
-docs/     trouble_shooting_report.md(문제 71건, 전 버전 공통)
+docs/     trouble_shooting_report.md(문제 82건, 전 버전 공통)
 docs/v1/  NOTES_ps0.md ~ NOTES_ps8.md (Phase별 기록), plan_v1_remaining.md(v1 남은 일)
           (fix_design_ps8.md는 삭제, 커밋 bd83772에 남아 있음. 요약은 NOTES_ps8)
 docs/v1.5/ case_async_fifo.md(첫 적용 사례), NOTES_838.md(v1.5-1 여러 곳 수정 검증), NOTES_json_mode.md(빈 응답·형식 오류 원인과 JSON 모드), NOTES_variance.md(변동 폭), NOTES_gate_reread.md(수정 ①·②, UART 기준), plan_improvement.md, **NOTES_v15.md(v1.5 종합, 동결 요약)**
@@ -90,20 +90,20 @@ runs/     실행 결과(results.json, work/ 등)
 
 ---
 
-## 5. 측정된 결과 (v1 최종, 자세한 것은 `docs/v1/NOTES_ps8.md`)
+## 5. 측정된 결과 (v1.5 최종, 자세한 것은 `docs/v1.5/NOTES_v15.md`)
 
-- **최종 Agent = 커밋 `2ef455f`** (F1+F2a+F2b+F3a/F3b+F4+F5, 2026-11-30 사용자 합의로 고정). F3c는 채택 안 함(`exp/f3c` 브랜치 `35f949b`).
-- 위치 exact, 기준선 → 최종: sync_fifo 15→15/17 (회귀), SPI 16→22/30 (개발 세트), UART 19→21/30, I2C 7→9/30 (held-out). still_fail 모든 세트 0.
-- 보고서 종류별 위치 정확도: 검증된 수정안(rerun PASS) 있음 dev 98%·UART 95%·I2C 100%, 검증 안 된 `rtl_bug` dev 59%·UART 13%·I2C 14%. → `run_agent` 리포트의 검증됨/가설/미확인 등급 근거.
-- **측정은 모두 1회 실행이고 실행 간 변동이 ±3케이스보다 크다** (같은 코드에서 spi3→spi4 13케이스 변화). held-out의 +2는 변동 범위 안이다. 작은 개선을 주장하지 않는다.
-- 남은 핵심 한계: 클럭 로직 유령 주장(레지스터가 값을 유지한다는 걸 놓친 타이밍 주장, 검증 안 된 보고서에만 나타남), Agent가 파형 도구를 직접 쓰지 않음(F2b 첫 메시지 파형으로 대체), I2C 같은 다중 모듈 프로토콜에서 낮은 정확도.
+- **최종 Agent = 커밋 `274659b`** (v1 `2ef455f` + 8-38 조합 검증 + 8-37 근거 대조 + JSON 모드 + 수정 ①). 이후 `core/` 변경은 리포트 등급 문구(`agent_run.RELIABILITY`)뿐. 수정 ②는 미채택(`0414fbd` revert, `v15/fix2`), F3c도 미채택(`exp/f3c`).
+- 위치 exact, v1 최종 → v1.5 최종: sync_fifo 15 → 17/17 (회귀), SPI 22 → 23/30 (개발, 같은 조건 기준선 3회 19·17·20), UART 21 → 23/30 (held-out, 미리 정한 기준 통과), I2C 9/30 (v1만). still_fail 모든 세트 0.
+- 보고서 종류별 위치 정확도 (v1.5): 검증된 수정안 있음 개발 98%(110건)·UART held-out 95%(20건), 검증 안 된 `rtl_bug` 개발 44%(45건)·UART 57%(7건). v1 held-out 검증 안 됨은 13~14%. → `run_agent` 등급 근거.
+- **같은 코드 SPI 3회의 exact 범위는 3**이다. 세트별 최종 수치는 1회 측정이라 v1 대비 +1~+2는 변동 범위 안이다. v1과 v1.5는 평가 프롬프트·`check_fix`·JSON 모드가 달라 같은 조건도 아니다. 개선을 주장하지 않는다.
+- 남은 핵심 한계: 클럭 로직 유령 주장, 모듈 간 위상 버그(SPI B13·B14), 파형 도구 미사용(UART held-out 0회), I2C 같은 다중 모듈 프로토콜, 남은 MALFORMED(회당 9~14, 원인 확인 불가), 단계 배분(실사용 I2C B15).
 
 ## 6. Phase 8 결과와 v1 이후 (가장 중요)
 
 ### 확정된 사실
 - 평가 세트: sync_fifo(회귀), SPI(개발, 수정 근거), UART(held-out, 사용자 RTL 그대로), I2C(held-out, **RTL·TB·변형 모두 Claude 작성**이라 편향이 가장 큼). 사람 TB 기준선은 모두 xsim 30/30(sync_fifo 17/17), invalid 0. mutation score 100%는 TB를 변형 결과를 보고 보강한 뒤의 값이라 **낙관적**이다.
 - SPI 골든은 사용자 원본의 start 위상 버그를 고친 버전이다 (`Master_FSM`에서 `start_q <= start && (state == IDLE)`를 spi_clk negedge에 래치). `Slave.v`는 Claude가 TB 포트에 맞춰 썼고 사용자의 실제 Slave와 다를 수 있다.
-- 실사용 `run_agent`: 입력 검사 → xsim(종료 크래시면 1회 재실행) → FAIL이면 Agent → 등급 리포트(가설이면 1회 재실행해 위치 일치 표시). 실제 LLM 확인은 SPI B15(검증됨), B09(가설, 재실행 불일치) 각 1회뿐이다. `run_agent.bat` 더블클릭 경로와 SPI 외 DUT는 실제 LLM으로 확인하지 않았다.
+- 실사용 `run_agent`: 입력 검사 → xsim(종료 크래시면 1회 재실행) → FAIL이면 Agent → 등급 리포트(가설이면 1회 재실행해 위치 일치 표시). 실제 LLM 확인: v1 코드로 SPI B15(검증됨), B09(가설, 재실행 불일치), v1.5 코드로 UART B15(가설, 위치 맞음), I2C B15(미확인, 단계 부족) 각 1회. `run_agent.bat` 더블클릭 경로는 실제 LLM으로 확인하지 않았다.
 - 리포트의 Agent 근거는 LLM이 쓴 설명이다 (8-37: B09에서 실제 FAIL을 PASS라고 쓴 근거가 나왔다). v1.5부터 `evidence_conflicts`가 `rerun_sim` 단계의 PASS/FAIL·불일치 수만 자동 대조해 다르면 ⚠️로 표시한다. 다른 서술은 대조하지 않는다.
 
 ### 규칙 (계속 유효)
@@ -114,7 +114,8 @@ runs/     실행 결과(results.json, work/ 등)
 ### 다음 (순서)
 1. ~~async FIFO 적용 사례 (0-5)~~ ✅ 2026-12-02: Agent가 `fifo_ctrl.v:84` 지목(가설), 사용자가 직접 수정해 PASS (`docs/v1.5/case_async_fifo.md`).
    → ~~v1.5 첫 항목 8-38~~ ✅ 2026-12-02: `rerun_sim(proposal_ids)` 조합 적용 + COMPILE_ERROR 메시지 전달 + F5·`check_fix` 조합 기준 + 규칙 7. async 수정 전 RTL 3/3 검증됨, sync_fifo 회귀 v15a exact 15/17·still_fail 0 (`docs/v1.5/NOTES_838.md`). **평가 프롬프트와 `check_fix` 정의가 바뀌어 v1 측정과 같은 조건이 아니다.**
-2. v1.5: 반복 측정으로 변동 폭 측정(8-29, SPI 3회 `v15s1~3`, 하루 1회) → `docs/v1.5/NOTES_variance.md` → 고정 실패 케이스 수정(`docs/v1.5/NOTES_gate_reread.md`, 2026-12-05 사용자 결정: ① 게이트 근거 인정 + 재읽기 무료 → ② 도구 인자 복구 + TB 문맥 신호 파형 + 파형 신호 이름 교정 + 근거 모순 검사(12-05 확정, rerun FAIL 위치 차단은 저장 결과에서 정답 4건을 막아 제외. NOTES 7절), 각각 미리 정한 기준으로 판정. ① 채택: SPI v15f1 exact 23/30(1회라 개선 주장 안 함). ② 미채택: 선별 기준 1·2 미달(B06·B09·B13 0/9, B10·B14 1/6), `0414fbd`로 revert, 코드는 `v15/fix2` 브랜치. 2026-12-06) → UART held-out 1회(`v15u1`, 2026-12-06 확정 기준: still_fail 0, invalid 0, exact 18/30 이상. 못 미치면 ① 유지 + 한계로 기록 후 동결, UART를 보고 Agent를 고치지 않음. 같은 날 `run_agent` 실사용 UART·I2C 각 1건. `NOTES_gate_reread.md` 8절) → 동결 문서(v1.5 종합 NOTES, README, 트러블슈팅 보고서, 이 파일, 태그) → **v1 동결**. 유령 주장·모듈 간 위상 버그는 v2(SVA). 동결 전 정리 작업(`plan_improvement.md` 7번, LLM 0)은 해도 된다. ~~근거 자동 대조(8-37)~~ ✅ ~~JSON 모드~~ ✅ 2026-12-03 (Debug Agent 호출은 `json_mode=True`, sync_fifo v15j MALFORMED 34→5·빈 응답 재시도 12→2·형식 오류 4→1·exact 16/17. 미리 정한 기준 1개 미달인데 사용자가 채택. `docs/v1.5/NOTES_json_mode.md`). 이후 측정은 JSON 모드 조건
+2. ~~v1.5~~ ✅ 2026-12-07: 변동 폭(SPI 3회 범위 3, `NOTES_variance.md`) → 수정 ① 채택·② 미채택(`NOTES_gate_reread.md`) → UART held-out `v15u1` 23/30(미리 정한 기준 통과, 8-1절) → `run_agent` 실사용 UART·I2C → 동결 문서(`NOTES_v15.md`, README, 트러블슈팅 보고서 v1.5 절, 이 파일). JSON 모드(`NOTES_json_mode.md`), 근거 대조(8-37) 포함. 유령 주장·모듈 간 위상 버그는 v2(SVA).
+   → **v1 동결 태그 `rva-v1.5` (2026-12-07).** 동결 뒤에는 v1 Agent 코드를 바꾸지 않는다. 미채택 실험 브랜치는 태그 `exp/f3c-rejected`, `exp/fix2-rejected`로 보존.
 3. v2 준비: xsim UVM 예제 확인(`-L uvm`, `UVM_ERROR` 로그, coverage 리포트 도구)을 먼저 한다. 이 PC에서 확인한 적 없음.
 4. v2: Sync FIFO UVM(사용자 작성)에 연결 → RV32I CPU + UVM. **CPU 개발 중 버그를 처음부터 기록**한다(증상, 처음 실패한 테스트, 원인 파일·행, 수정 커밋, 버그 직전 커밋). 완료 기준 3번(실제 버그와 비교)이 이 기록에 달려 있다.
    - 열린 질문: v2 범위에 SVA가 명시돼 있지 않다. "SVA로 파형 도구 미사용 문제를 푸는가" 가설을 넣을지는 사용자 결정.
