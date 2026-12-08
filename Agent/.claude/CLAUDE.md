@@ -25,7 +25,7 @@
 ## 3. 프로젝트 개요 (RVA v1 + v1.5, 완료)
 
 Agent 버전 로드맵(2026-12-03 사용자 결정, README 기준): **v1** Verilog RTL 기능 검증 자동화 → **v1.5** 반복 측정으로 변동 폭 확정 후 v1 동결 → **v2** SystemVerilog + UVM (직접 만든 Sync FIFO UVM → 직접 설계한 RV32I pipeline CPU + UVM, 실제 개발 버그와 비교, 2027 2학기 말 동결) → **v3** PPA 분석 리포트 (2026-12-03 추가: Vivado 합성·구현 리포트(timing, utilization, power) 파싱 → critical path 원인 해석 → 개선안, 수치는 파서가 뽑고 LLM은 해석·요약만, 개선안은 재합성으로 검증, v2 동결 이후 2027 겨울~).
-v2.5, v1.5 나머지 항목(I2C 정확도, 여러 곳 수정 세트), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표, v2 완료 기준 5개, v3 완료 기준 4개는 `README.md` "최종 목표" 절.
+v2.5, v1.5 나머지 항목(여러 곳 수정 세트), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표, v2 완료 기준 5개, v3 완료 기준 4개는 `README.md` "최종 목표" 절.
 
 ### 파이프라인
 RTL → RTL 분석 → TB 생성(선택) → 시뮬레이션 → 로그 분석 → 파형(VCD) 분석 → 실패 감지 → 원인 분석 → 수정 제안 → 수정 검증 → Regression → Report
@@ -93,7 +93,7 @@ runs/     실행 결과(results.json, work/ 등)
 ## 5. 측정된 결과 (v1.5 최종, 자세한 것은 `docs/v1.5/NOTES_v15.md`)
 
 - **최종 Agent = 커밋 `274659b`** (v1 `2ef455f` + 8-38 조합 검증 + 8-37 근거 대조 + JSON 모드 + 수정 ①). 이후 `core/` 변경은 리포트 등급 문구(`agent_run.RELIABILITY`)뿐. 수정 ②는 미채택(`0414fbd` revert, `v15/fix2`), F3c도 미채택(`exp/f3c`).
-- 위치 exact, v1 최종 → v1.5 최종: sync_fifo 15 → 17/17 (회귀), SPI 22 → 23/30 (개발, 같은 조건 기준선 3회 19·17·20), UART 21 → 23/30 (held-out, 미리 정한 기준 통과), I2C 9/30 (v1만). still_fail 모든 세트 0.
+- 위치 exact, v1 최종 → v1.5 최종: sync_fifo 15 → 17/17 (회귀), SPI 22 → 23/30 (개발, 같은 조건 기준선 3회 19·17·20), UART 21 → 23/30 (held-out, 미리 정한 기준 통과), I2C 9 → 10/30 (held-out, 동결 후 2026-12-08 측정, 미리 정한 기준 통과). still_fail 모든 세트 0.
 - 보고서 종류별 위치 정확도 (v1.5): 검증된 수정안 있음 개발 98%(110건)·UART held-out 95%(20건), 검증 안 된 `rtl_bug` 개발 44%(45건)·UART 57%(7건). v1 held-out 검증 안 됨은 13~14%. → `run_agent` 등급 근거.
 - **같은 코드 SPI 3회의 exact 범위는 3**이다. 세트별 최종 수치는 1회 측정이라 v1 대비 +1~+2는 변동 범위 안이다. v1과 v1.5는 평가 프롬프트·`check_fix`·JSON 모드가 달라 같은 조건도 아니다. 개선을 주장하지 않는다.
 - 남은 핵심 한계: 클럭 로직 유령 주장, 모듈 간 위상 버그(SPI B13·B14), 파형 도구 미사용(UART held-out 0회), I2C 같은 다중 모듈 프로토콜, 남은 MALFORMED(회당 9~14, 원인 확인 불가), 단계 배분(실사용 I2C B15).
@@ -116,6 +116,7 @@ runs/     실행 결과(results.json, work/ 등)
    → ~~v1.5 첫 항목 8-38~~ ✅ 2026-12-02: `rerun_sim(proposal_ids)` 조합 적용 + COMPILE_ERROR 메시지 전달 + F5·`check_fix` 조합 기준 + 규칙 7. async 수정 전 RTL 3/3 검증됨, sync_fifo 회귀 v15a exact 15/17·still_fail 0 (`docs/v1.5/NOTES_838.md`). **평가 프롬프트와 `check_fix` 정의가 바뀌어 v1 측정과 같은 조건이 아니다.**
 2. ~~v1.5~~ ✅ 2026-12-07: 변동 폭(SPI 3회 범위 3, `NOTES_variance.md`) → 수정 ① 채택·② 미채택(`NOTES_gate_reread.md`) → UART held-out `v15u1` 23/30(미리 정한 기준 통과, 8-1절) → `run_agent` 실사용 UART·I2C → 동결 문서(`NOTES_v15.md`, README, 트러블슈팅 보고서 v1.5 절, 이 파일). JSON 모드(`NOTES_json_mode.md`), 근거 대조(8-37) 포함. 유령 주장·모듈 간 위상 버그는 v2(SVA).
    → **v1 동결 태그 `rva-v1.5` (2026-12-07).** 동결 뒤에는 v1 Agent 코드를 바꾸지 않는다. 미채택 실험 브랜치는 태그 `exp/f3c-rejected`, `exp/fix2-rejected`로 보존.
+   → 동결 후 I2C held-out `v15i1` 10/30 (측정만, 코드 변경 없음, `NOTES_v15.md` 8-1절).
 3. v2 준비: xsim UVM 예제 확인(`-L uvm`, `UVM_ERROR` 로그, coverage 리포트 도구)을 먼저 한다. 이 PC에서 확인한 적 없음.
 4. v2: Sync FIFO UVM(사용자 작성)에 연결 → RV32I CPU + UVM. **CPU 개발 중 버그를 처음부터 기록**한다(증상, 처음 실패한 테스트, 원인 파일·행, 수정 커밋, 버그 직전 커밋). 완료 기준 3번(실제 버그와 비교)이 이 기록에 달려 있다.
    - 열린 질문: v2 범위에 SVA가 명시돼 있지 않다. "SVA로 파형 도구 미사용 문제를 푸는가" 가설을 넣을지는 사용자 결정.
