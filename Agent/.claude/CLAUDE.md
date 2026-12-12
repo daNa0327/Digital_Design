@@ -59,7 +59,8 @@ runs/     실행 결과(results.json, work/ 등)
 | 5 | RTL Analyzer | ✅ |
 | 6 | TB Generator(LLM 첫 도입), Compile Gate, LLM TB 평가 | ✅ |
 | 7 | Debug Agent Loop, 7-5 수정안 검증(`rerun_sim`, `check_fix`) | ✅ |
-| 8 | 새 DUT로 일반화 확인(SPI → UART → I2C), Regression/Report, 통합 실행(`run_agent.py` + `run_agent.bat`) | ✅ (2026-12-02, v1 완료. 남은 것은 적용 사례) |
+| 8 | 새 DUT로 일반화 확인(SPI → UART → I2C), Regression/Report, 통합 실행(`run_agent.py` + `run_agent.bat`) | ✅ (2026-12-02, v1 완료) |
+| v1.5 | 여러 곳 수정 검증, 근거 대조, JSON 모드, 변동 폭 측정, 수정 ①, held-out 재측정 (UART, 동결 후 I2C) | ✅ (2026-12-07, 태그 `rva-v1.5`) |
 
 ---
 
@@ -92,11 +93,11 @@ runs/     실행 결과(results.json, work/ 등)
 
 ## 5. 측정된 결과 (v1.5 최종, 자세한 것은 `docs/v1.5/NOTES_v15.md`)
 
-- **최종 Agent = 커밋 `274659b`** (v1 `2ef455f` + 8-38 조합 검증 + 8-37 근거 대조 + JSON 모드 + 수정 ①). 이후 `core/` 변경은 리포트 등급 문구(`agent_run.RELIABILITY`)뿐. 수정 ②는 미채택(`0414fbd` revert, `v15/fix2`), F3c도 미채택(`exp/f3c`).
+- **최종 Agent = 커밋 `274659b`** (v1 `2ef455f` + 8-38 조합 검증 + 8-37 근거 대조 + JSON 모드 + 수정 ①). 이후 `core/` 변경은 리포트 등급 문구(`agent_run.RELIABILITY`)뿐. 수정 ②는 미채택(`0414fbd` revert, 태그 `exp/fix2-rejected`), F3c도 미채택(태그 `exp/f3c-rejected`).
 - 위치 exact, v1 최종 → v1.5 최종: sync_fifo 15 → 17/17 (회귀), SPI 22 → 23/30 (개발, 같은 조건 기준선 3회 19·17·20), UART 21 → 23/30 (held-out, 미리 정한 기준 통과), I2C 9 → 10/30 (held-out, 동결 후 2026-12-08 측정, 미리 정한 기준 통과). still_fail 모든 세트 0.
-- 보고서 종류별 위치 정확도 (v1.5): 검증된 수정안 있음 개발 98%(110건)·UART held-out 95%(20건), 검증 안 된 `rtl_bug` 개발 44%(45건)·UART 57%(7건). v1 held-out 검증 안 됨은 13~14%. → `run_agent` 등급 근거.
+- 보고서 종류별 위치 정확도 (v1.5): 검증된 수정안 있음 개발 98%(110건)·UART held-out 95%(20건), 검증 안 된 `rtl_bug` 개발 44%(45건)·UART 57%(7건). 동결 후 I2C held-out은 검증됨 100%(7건)·검증 안 됨 31%(13건). v1 held-out 검증 안 됨은 13~14%. → `run_agent` 등급 근거.
 - **같은 코드 SPI 3회의 exact 범위는 3**이다. 세트별 최종 수치는 1회 측정이라 v1 대비 +1~+2는 변동 범위 안이다. v1과 v1.5는 평가 프롬프트·`check_fix`·JSON 모드가 달라 같은 조건도 아니다. 개선을 주장하지 않는다.
-- 남은 핵심 한계: 클럭 로직 유령 주장, 모듈 간 위상 버그(SPI B13·B14), 파형 도구 미사용(UART held-out 0회), I2C 같은 다중 모듈 프로토콜, 남은 MALFORMED(회당 9~14, 원인 확인 불가), 단계 배분(실사용 I2C B15).
+- 남은 핵심 한계: 클럭 로직 유령 주장, 모듈 간 위상 버그(SPI B13·B14), 파형 도구 미사용(UART·I2C held-out 0회), I2C 같은 다중 모듈 프로토콜, 남은 MALFORMED(회당 9~14, 원인 확인 불가), 단계 배분(실사용 I2C B15, I2C held-out 인자 없는 호출 8회).
 
 ## 6. Phase 8 결과와 v1 이후 (가장 중요)
 

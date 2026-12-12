@@ -1,5 +1,7 @@
 # RVA v1 남은 트러블 처리 계획 (held-out 측정 이후)
 
+> **✅ 마감 (2026-12-07).** 이 계획의 v1 안 항목은 v1.5에서 처리하고 v1을 동결했다 (태그 `rva-v1.5`). 결과는 `docs/v1.5/NOTES_v15.md`, 남은 항목은 `docs/trouble_shooting_report.md` "미해결 문제와 처리 계획" 절. 아래는 작성 당시의 기록이다.
+
 > 작성 2026-12-01. 근거: `docs/trouble_shooting_report.md`(미해결 목록), `docs/fix_design_ps8.md`(삭제됨, 커밋 `bd83772`)(측정 기록).
 > 최종 Agent는 커밋 `2ef455f`로 고정되어 있고 held-out 측정(uart1, i2c1)까지 끝났다. 이 문서는 **v1 안에서 처리할 것**과 **다음 버전으로 넘길 것**을 정한다.
 
