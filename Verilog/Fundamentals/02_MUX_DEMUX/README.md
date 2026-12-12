@@ -40,7 +40,7 @@ Verilog HDL로 4-to-1 MUX와 1-to-4 DEMUX를 설계했습니다.
 
 ![DEMUX](docs/DEMUX.png)
 
-DEMUX는 [Decoder](../Encoder_Decoder)의 각 출력에 입력 I를 AND한 것과 같고, I가 Enable 역할을 합니다.
+DEMUX는 [Decoder](../01_Encoder_Decoder)의 각 출력에 입력 I를 AND한 것과 같고, I가 Enable 역할을 합니다.
 
 ## ✅ Key Learning
 - 선택 신호 n개로 2ⁿ개를 제어하는 구조

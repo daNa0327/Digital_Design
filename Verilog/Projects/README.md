@@ -6,14 +6,14 @@ Verilog HDL을 활용하여 설계한 디지털 회로 프로젝트 저장소입
 ## 📂 Directory Structure
 ```text
 Projects/
-├── ALU/                         # 산술 논리 연산 장치 (Arithmetic Logic Unit)
-├── 8-bit_Ripple_Carry_Adder/    # 8비트 리플 캐리 가산기 (Full Adder 8개 연결)
-├── Digital_Clock/               # 디지털 시계 (시/분/초 카운터)
-├── Traffic_Light/               # 신호등 제어기 (FSM 기반)
-├── UART/                        # 직렬 통신 프로토콜 (비동기 TX/RX)
-├── SPI/                         # 직렬 통신 프로토콜 (동기, Master/Slave)
-├── FIFO/                        # FIFO 메모리 (Sync FIFO, Async FIFO)
-├── I2C/                         # 직렬 통신 프로토콜 (2선식, SDA/SCL)
+├── 01_ALU/                         # 산술 논리 연산 장치 (Arithmetic Logic Unit)
+├── 02_8-bit_Ripple_Carry_Adder/    # 8비트 리플 캐리 가산기 (Full Adder 8개 연결)
+├── 03_Digital_Clock/               # 디지털 시계 (시/분/초 카운터)
+├── 04_Traffic_Light/               # 신호등 제어기 (FSM 기반)
+├── 05_UART/                        # 직렬 통신 프로토콜 (비동기 TX/RX)
+├── 06_SPI/                         # 직렬 통신 프로토콜 (동기, Master/Slave)
+├── 07_I2C/                         # 직렬 통신 프로토콜 (2선식, SDA/SCL)
+├── 08_FIFO/                        # FIFO 메모리 (Sync FIFO, Async FIFO)
 └── README.md
 
 

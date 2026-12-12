@@ -7,14 +7,14 @@
 
 ```text
 Fundamentals/
-├── Encoder_Decoder/   # 인코더/디코더
-├── MUX_DEMUX/         # 멀티플렉서/디멀티플렉서
-├── Comparator/        # 비교기 (크기 비교)
-├── Adder/             # 가산기 (Half Adder, Full Adder)
-├── Subtractor/        # 감산기 (Half Subtractor, Full Subtractor)
-├── Flip_Flop/         # 플립플롭 (D, JK, T 등 순차회로의 기본 소자)
-├── Register/          # 레지스터 (데이터 저장, Shift Register)
-├── Counter/           # 카운터 (동기/비동기 카운터)
+├── 01_Encoder_Decoder/   # 인코더/디코더
+├── 02_MUX_DEMUX/         # 멀티플렉서/디멀티플렉서
+├── 03_Comparator/        # 비교기 (크기 비교)
+├── 04_Adder/             # 가산기 (Half Adder, Full Adder)
+├── 05_Subtractor/        # 감산기 (Half Subtractor, Full Subtractor)
+├── 06_Flip_Flop/         # 플립플롭 (D, JK, T 등 순차회로의 기본 소자)
+├── 07_Register/          # 레지스터 (데이터 저장, Shift Register)
+├── 08_Counter/           # 카운터 (동기/비동기 카운터)
 └── README.md
 
 

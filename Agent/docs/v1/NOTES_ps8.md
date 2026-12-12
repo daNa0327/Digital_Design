@@ -20,7 +20,7 @@ Phase 8의 목적은 세 가지였다.
 |---|---|---|---|---|---|
 | sync_fifo | 사용자 | Phase 4에서 작성 (self-checking TB, 변형 카탈로그) | 회귀 | 17 + 2 | 17/17 |
 | SPI | 사용자 (start 위상 버그는 Claude가 찾고 수정안 제시, `Slave.v`는 Claude 작성) | Claude | **개발 세트** (Agent 수정 근거) | 30 + 2 | 30/30, invalid 0 |
-| UART | 사용자 (`Projects/UART_mid-bit` 그대로) | Claude | held-out | 30 + 2 | 30/30 |
+| UART | 사용자 (`Verilog/Projects/05_UART/UART_mid-bit` 그대로) | Claude | held-out | 30 + 2 | 30/30 |
 | I2C | **Claude가 사용자 스타일에 맞춰 작성** (사용자 I2C는 미완성) | Claude | held-out (가중치 낮음) | 30 + 2 | 30/30 |
 
 - 모든 TB는 `CHECK_FAIL t=.. sig=.. exp=.. got=.. (문맥)` / `CHECKS total=.. mismatches=..` / `[TB] PASS|FAIL` 규약을 따르고 `timescale`을 쓰지 않는다.
