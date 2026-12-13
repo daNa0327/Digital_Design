@@ -119,7 +119,7 @@ runs/     실행 결과(results.json, work/ 등)
    → **v1 동결 태그 `rva-v1.5` (2026-12-07).** 동결 뒤에는 v1 Agent 코드를 바꾸지 않는다. 미채택 실험 브랜치는 태그 `exp/f3c-rejected`, `exp/fix2-rejected`로 보존.
    → 동결 후 I2C held-out `v15i1` 10/30 (측정만, 코드 변경 없음, `NOTES_v15.md` 8-1절).
 3. v2 준비: xsim UVM 예제 확인(`-L uvm`, `UVM_ERROR` 로그, coverage 리포트 도구)을 먼저 한다. 이 PC에서 확인한 적 없음.
-4. v2: Sync FIFO UVM(사용자 작성)에 연결 → RV32I CPU + UVM. **CPU 개발 중 버그를 처음부터 기록**한다(증상, 처음 실패한 테스트, 원인 파일·행, 수정 커밋, 버그 직전 커밋). 완료 기준 3번(실제 버그와 비교)이 이 기록에 달려 있다.
+4. v2: Sync FIFO UVM(사용자 작성)에 연결 → RV32I CPU + UVM. DUT는 사용자가 2026 겨울방학에 만든다(Sync FIFO UVM → single-cycle RV32I + Python ISS 비교 → 5-stage pipeline + UVM). **CPU 개발 중 버그를 처음부터(single-cycle부터) 기록**한다(증상, 처음 실패한 테스트, 원인 파일·행, 수정 커밋, 버그 직전 커밋). 완료 기준 3번(실제 버그와 비교)이 이 기록에 달려 있다.
    - 열린 질문: v2 범위에 SVA가 명시돼 있지 않다. "SVA로 파형 도구 미사용 문제를 푸는가" 가설을 넣을지는 사용자 결정.
 
 ---
