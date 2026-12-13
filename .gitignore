@@ -1,6 +1,7 @@
 # ===== 개인 / 로컬 전용 =====
 CLAUDE.local.md
 .claude/settings.local.json
+TAESOO/
 
 # ===== 시크릿 (API 키) =====
 .env
