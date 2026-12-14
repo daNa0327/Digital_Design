@@ -18,7 +18,7 @@ Fundamentals/
 └── README.md
 
 
-└──Logic Circuit/
+└──Module/
     ├── Logic Circuit.v            # RTL, testbench 파일
     ├── docs/                      # 직접 작성한 학습 자료
     │   └── Truth Table, Circuit Diagram, Logic Equation.png   # 진리표, 회로도, 논리식
