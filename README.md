@@ -20,6 +20,6 @@ Digital_Design/
 ```
 
 ## 🛠 Development Environment
-- Language : Verilog HDL
+- Language : Verilog, SystemVerilog
 - Editor : Antigravity IDE (VS Code)
 - FPGA Design Tool : Vivado 2024.2
