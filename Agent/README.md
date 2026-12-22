@@ -6,7 +6,7 @@ Verilog RTL과 사람이 쓴 self-checking Testbench를 넣으면 **시뮬레이
 시뮬레이터는 **Vivado 2024.2 (xsim)** 를 사용하며, 이후 SystemVerilog / UVM 확장을 고려해 시뮬레이터 부분을 어댑터로 분리했습니다. LLM은 무료 등급 Gemini를 쓰고, 컴파일·시뮬레이션·판정은 LLM 없이 결정적으로 동작합니다.
 
 > 상태 표기: ✅ 구현·검증 완료 · 🚧 진행 중 · 📝 예정
-> **현재: RVA v1 (Phase 0~8)과 v1.5 완료, 동결 태그 `rva-v1.5`** (2026-12-07, 동결 후 I2C held-out 측정 12-08). 다음은 v2(SystemVerilog + UVM) 준비.
+> **현재: RVA v1 (Phase 0~8)과 v1.5 완료, 동결 태그 [`rva-v1.5`](https://github.com/daNa0327/Digital_Design/tree/rva-v1.5/Agent)** (2026-12-07, 동결 후 I2C held-out 측정 12-08). 다음은 v2(SystemVerilog + UVM) 준비.
 
 ## 📊 Verification Result (v1 → v1.5, 요약)
 
@@ -341,7 +341,7 @@ python -m scripts.show_rtl dut/spi/rtl
 
 ### 최종 목표
 
-**직접 설계한 RISC-V CPU와 직접 만든 UVM 환경에 RVA v2를 적용하고, 실제 개발 중에 생긴 버그를 RVA가 맞힌 것과 놓친 것을 반복 측정으로 비교한다(v2, 2027년 1학기). 이어서 v3에서 합성·구현 리포트를 읽어 PPA 분석 리포트를 작성하는 기능을 더한다(2027년 2학기).**
+**직접 설계한 RISC-V CPU와 직접 만든 UVM 환경에 RVA v2를 적용하고, 실제 개발 중에 생긴 버그를 RVA가 맞힌 것과 놓친 것을 반복 측정으로 비교한다(v2, 2026년 겨울방학 ~ 2027년 1학기). 이어서 v3에서 합성·구현 리포트를 읽어 PPA 분석 리포트를 작성하는 기능을 더한다(2027년 2학기).**
 
 RVA는 범용 검증 도구를 만드는 프로젝트가 아닙니다. 검증 실력과, LLM이 낸 결과를 도구로 검증하는 방법을 실제 설계 위에서 보여 주는 것이 목적입니다. 그래서 Agent 정확도의 목표치는 두지 않습니다.
 
@@ -351,7 +351,7 @@ RVA는 범용 검증 도구를 만드는 프로젝트가 아닙니다. 검증 �
 |---|---|---|---|
 | RVA v1 ✅ | Verilog RTL 기능 검증 자동화 (Phase 0~8) | 평가 세트에서 mutation score, 원인 위치 정확도, 수정안 품질 측정 | 2026-12 |
 | RVA v1.5 ✅ | 남은 오류 제거(여러 곳 수정 검증, 근거 대조, JSON 모드) + 반복 측정으로 실행 간 변동 폭 측정 (8-29) + 고정 실패 케이스 수정 | SPI 3회로 변동 폭 확정(범위 3), UART·I2C held-out으로 손해 없음 확인, v1 동결 (태그 `rva-v1.5`) | 2026-12 |
-| RVA v2 | SystemVerilog + UVM: xsim UVM 실행, UVM 로그·scoreboard 불일치 해석, coverage 리포트 읽기. 첫 대상은 직접 만든 Sync FIFO UVM, 주 대상은 직접 만든 RV32I pipeline CPU | 아래 완료 기준 모두 충족 | 2027 1학기 |
+| RVA v2 | SystemVerilog + UVM: xsim UVM 실행, UVM 로그·scoreboard 불일치·SVA 실패 해석, coverage 리포트 읽기. 첫 대상은 직접 만든 Sync FIFO UVM, 주 대상은 직접 만든 RV32I pipeline CPU | 아래 완료 기준 모두 충족 | 2026 겨울방학 ~ 2027 1학기 |
 | RVA v2.5 | v2 개선. 범위는 v2 결과를 보고 판정 기준을 먼저 정한 뒤 확정 | 미리 정한 기준이 변동 폭을 넘어 개선됨 | 2027 여름방학 |
 | RVA v3 | PPA 분석 리포트: Vivado 합성·구현 리포트(timing, utilization, power) 파싱, critical path 원인 해석, 개선안 제안. 수치는 파서가 뽑고 LLM은 해석과 요약만 한다 | 아래 v3 완료 기준 모두 충족 | 2027 2학기 |
 | RVA v3.5 | v3 개선. 범위는 v3 결과를 보고 판정 기준을 먼저 정한 뒤 확정 | 미리 정한 기준이 변동 폭을 넘어 개선됨 | 2027 겨울방학 |

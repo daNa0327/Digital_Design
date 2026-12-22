@@ -24,7 +24,7 @@
 
 ## 3. 프로젝트 개요 (RVA v1 + v1.5, 완료)
 
-Agent 버전 로드맵(2026-12-12 사용자 최신 로드맵, README 기준): **v1** Verilog RTL 기능 검증 자동화 → **v1.5** 반복 측정으로 변동 폭 확정 후 v1 동결 → **v2** SystemVerilog + UVM (직접 만든 Sync FIFO UVM → 직접 설계한 RV32I pipeline CPU + UVM, 실제 개발 버그와 비교, 2027 1학기) → **v2.5** v2 개선(2027 여름방학) → **v3** PPA 분석 리포트 (2026-12-03 추가: Vivado 합성·구현 리포트(timing, utilization, power) 파싱 → critical path 원인 해석 → 개선안, 수치는 파서가 뽑고 LLM은 해석·요약만, 개선안은 재합성으로 검증, 2027 2학기) → **v3.5** v3 개선(2027 겨울방학). v2.5와 v3.5의 범위는 앞 버전 결과를 보고 판정 기준을 먼저 정한 뒤 확정.
+Agent 버전 로드맵(2026-12-23 갱신, README 기준): **v1** Verilog RTL 기능 검증 자동화 → **v1.5** 반복 측정으로 변동 폭 확정 후 v1 동결 → **v2** SystemVerilog + UVM (직접 만든 Sync FIFO UVM → 직접 설계한 RV32I pipeline CPU + UVM, 실제 개발 버그와 비교, SVA 포함, 2026 겨울방학 ~ 2027 1학기) → **v2.5** v2 개선(2027 여름방학) → **v3** PPA 분석 리포트 (2026-12-03 추가: Vivado 합성·구현 리포트(timing, utilization, power) 파싱 → critical path 원인 해석 → 개선안, 수치는 파서가 뽑고 LLM은 해석·요약만, 개선안은 재합성으로 검증, 2027 2학기) → **v3.5** v3 개선(2027 겨울방학). v2.5와 v3.5의 범위는 앞 버전 결과를 보고 판정 기준을 먼저 정한 뒤 확정.
 v1.5 나머지 항목(여러 곳 수정 세트), Verilog DUT 추가, 모델 비교는 **하지 않는다**. 최종 목표, v2 완료 기준 5개, v3 완료 기준 4개는 `README.md` "최종 목표" 절.
 
 ### 파이프라인
@@ -116,11 +116,15 @@ runs/     실행 결과(results.json, work/ 등)
 1. ~~async FIFO 적용 사례 (0-5)~~ ✅ 2026-12-02: Agent가 `fifo_ctrl.v:84` 지목(가설), 사용자가 직접 수정해 PASS (`docs/v1.5/case_async_fifo.md`).
    → ~~v1.5 첫 항목 8-38~~ ✅ 2026-12-02: `rerun_sim(proposal_ids)` 조합 적용 + COMPILE_ERROR 메시지 전달 + F5·`check_fix` 조합 기준 + 규칙 7. async 수정 전 RTL 3/3 검증됨, sync_fifo 회귀 v15a exact 15/17·still_fail 0 (`docs/v1.5/NOTES_838.md`). **평가 프롬프트와 `check_fix` 정의가 바뀌어 v1 측정과 같은 조건이 아니다.**
 2. ~~v1.5~~ ✅ 2026-12-07: 변동 폭(SPI 3회 범위 3, `NOTES_variance.md`) → 수정 ① 채택·② 미채택(`NOTES_gate_reread.md`) → UART held-out `v15u1` 23/30(미리 정한 기준 통과, 8-1절) → `run_agent` 실사용 UART·I2C → 동결 문서(`NOTES_v15.md`, README, 트러블슈팅 보고서 v1.5 절, 이 파일). JSON 모드(`NOTES_json_mode.md`), 근거 대조(8-37) 포함. 유령 주장·모듈 간 위상 버그는 v2(SVA).
-   → **v1 동결 태그 `rva-v1.5` (2026-12-07).** 동결 뒤에는 v1 Agent 코드를 바꾸지 않는다. 미채택 실험 브랜치는 태그 `exp/f3c-rejected`, `exp/fix2-rejected`로 보존.
+   → **v1 동결 태그 `rva-v1.5` (2026-12-07).** v1은 이 태그로 보존한다(태그를 옮기지 않는다). v2는 폴더를 나누지 않고 같은 `core/`에서 이어서 개발한다. 문서만 `docs/v2/`로 나눈다. 미채택 실험 브랜치는 태그 `exp/f3c-rejected`, `exp/fix2-rejected`로 보존.
    → 동결 후 I2C held-out `v15i1` 10/30 (측정만, 코드 변경 없음, `NOTES_v15.md` 8-1절).
-3. v2 준비: xsim UVM 예제 확인(`-L uvm`, `UVM_ERROR` 로그, coverage 리포트 도구)을 먼저 한다. 이 PC에서 확인한 적 없음.
-4. v2: Sync FIFO UVM(사용자 작성)에 연결 → RV32I CPU + UVM. DUT는 사용자가 2026 겨울방학에 만든다(Sync FIFO UVM → single-cycle RV32I + Python ISS 비교 → 5-stage pipeline + UVM). **CPU 개발 중 버그를 처음부터(single-cycle부터) 기록**한다(증상, 처음 실패한 테스트, 원인 파일·행, 수정 커밋, 버그 직전 커밋). 완료 기준 3번(실제 버그와 비교)이 이 기록에 달려 있다.
-   - 열린 질문: v2 범위에 SVA가 명시돼 있지 않다. "SVA로 파형 도구 미사용 문제를 푸는가" 가설을 넣을지는 사용자 결정.
+3. v2 준비: 사용자의 첫 UVM 환경이 돌면 xsim 실제 로그(PASS, `UVM_ERROR`, `UVM_FATAL`, SVA 실패, coverage 리포트)를 먼저 모은다. 이 PC에서 `-L uvm` 실행을 확인한 적 없음. v1은 `.v`와 TB 1개만 받고 `UVM_ERROR`를 읽지 못한다.
+4. v2 (UVM 환경, SVA, CPU는 사용자가 작성):
+   1. UVM 실행·판정: 모은 로그의 판정이 모두 맞고 기존 pytest 전체가 통과해야 한다. 재시뮬레이션은 같은 seed로 한다.
+   2. Sync FIFO UVM (첫 대상, 2026-12-23 결정): 기존 변형 17개로 v1.5(17/17)보다 나빠지지 않는지 본다. SVA는 있을 때와 없을 때를 비교 측정한다("SVA로 파형 도구 미사용 문제를 푸는가").
+   3. single-cycle RV32I + Python ISS 비교 = 개발 세트. Agent는 여기까지만 고친다.
+   4. 5-stage pipeline + UVM = held-out. Agent를 고정하고 3회 반복 측정한다.
+   - **CPU 버그는 single-cycle 첫날부터 기록**한다(증상, 처음 실패한 테스트, 원인 파일·행, 수정 커밋, 버그 직전 커밋). **고치기 전에 실패 상태를 커밋한다.** 커밋이 없으면 재현할 수 없어 평가에 못 쓴다. TB·ISS 쪽 버그도 구분해서 적는다. 완료 기준 3번이 이 기록에 달려 있다.
 
 ---
 
