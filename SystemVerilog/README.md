@@ -19,6 +19,7 @@ SystemVerilog/
 ├── 09_Traffic_SVA/      # 신호등 FSM SVA checker
 ├── 10_Register_SVA/     # 레지스터 파일 SVA checker
 ├── 11_Register_IF/      # interface 기반 레지스터 파일 TB
+├── 12_Register_Class/   # class 기반 레지스터 파일 TB
 └── README.md
 
 
