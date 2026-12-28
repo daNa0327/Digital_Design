@@ -38,7 +38,7 @@
 
 ## File Structure
 ```text
-13_Sync_FIFO/
+01_Sync_FIFO/
 ├── rtl/
 │   └── Sync_FIFO.sv               # DUT
 ├── tb/
