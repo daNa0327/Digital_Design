@@ -46,8 +46,7 @@
 ├── uvm/
 │   ├── fifo_if.sv                 # interface, clocking block
 │   ├── fifo_pkg.sv                # package fifo_pkg (UVM class 전체)
-│   ├── tb_fifo_pkg.sv             # top: 클럭, 리셋, DUT 연결, run_test
-│   └── uvm_example.sv             # UVM 고정 틀 모음 (시뮬레이션에 쓰지 않음)
+│   └── tb_fifo_pkg.sv             # top: 클럭, 리셋, DUT 연결, run_test
 ├── sva/
 │   └── Sync_FIFO_SVA.sv           # SVA checker, bind
 ├── docs/

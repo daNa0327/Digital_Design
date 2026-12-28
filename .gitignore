@@ -2,6 +2,7 @@
 CLAUDE.local.md
 .claude/settings.local.json
 TAESOO/
+uvm_example.sv
 
 # ===== 시크릿 (API 키) =====
 .env
