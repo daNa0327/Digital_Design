@@ -29,6 +29,7 @@ SystemVerilog/
     ├── tb/                        # self-checking testbench (.sv)
     ├── sva/                       # SVA checker (.sv, 해당 모듈만)
     ├── if/                        # interface (.sv, 해당 모듈만)
+    ├── uvm/                       # UVM 검증 환경 (.sv, 해당 모듈만)
     ├── docs/                      # 시뮬레이션 결과
     │   └── schematic, waveform.png   # 회로도, 파형
     └── README.md
