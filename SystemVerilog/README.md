@@ -20,6 +20,7 @@ SystemVerilog/
 ├── 10_Register_SVA/     # 레지스터 파일 SVA checker
 ├── 11_Register_IF/      # interface 기반 레지스터 파일 TB
 ├── 12_Register_Class/   # class 기반 레지스터 파일 TB
+├── 13_Sync_FIFO/        # 동기식 FIFO, UVM 검증 환경
 └── README.md
 
 
