@@ -8,6 +8,7 @@ SystemVerilog로 설계한 RTL을 UVM과 SVA로 검증하는 프로젝트 저장
 ```text
 Projects/
 ├── 01_Sync_FIFO/        # 동기식 FIFO, UVM 검증 환경
+├── 02_Async_FIFO/       # 비동기식 FIFO, UVM 검증 환경
 └── README.md
 
 

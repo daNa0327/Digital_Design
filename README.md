@@ -14,7 +14,7 @@ Digital_Design/
 │
 ├── SystemVerilog/
 │   ├── Fundamentals/   # SystemVerilog 문법과 검증 기법 학습 (조합·순차회로, FSM, SVA, interface, class)
-│   └── Projects/       # RTL 설계 + UVM 검증 프로젝트 (Sync FIFO)
+│   └── Projects/       # RTL 설계 + UVM 검증 프로젝트 (Sync FIFO, Async FIFO)
 │
 ├── .gitignore
 └── README.md
